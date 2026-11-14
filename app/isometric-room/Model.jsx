@@ -1,7 +1,7 @@
 import { useRef, useMemo, useState, useEffect } from "react";
 import * as THREE from "three";
 
-import { useFrame } from "@react-three/fiber";
+import { useFrame, useThree } from "@react-three/fiber";
 
 import {
   Html,
@@ -14,6 +14,8 @@ import { ROOM_OBJECTS } from "./tooltipData";
 import ShadersVideo from "./components/VideoTv";
 import useMediaQuery from "./components/useQuery";
 import { useControls } from "leva";
+
+const BATALEON_TEXTURE = "/isometric-room/3d-model/bataleon.webp";
 
 // custom hook for texture loading
 function useLoadedTexture(textureUrl) {
@@ -40,6 +42,30 @@ export default function Model({ cameraControlsRef, ...props }) {
   const loadedTexture = useLoadedTexture("/isometric-room/3d-model/baked.webp");
   const bakedTexture = new THREE.MeshStandardMaterial({ map: loadedTexture });
 
+  // the sofa corner (sofa, side table with cup and remote, plant) is behind you when
+  // you sit on the sofa, so it dissolves away rather than the camera clipping through
+  // it. alphaHash dissolves by dithering, which needs no transparency sorting.
+  const sofaCornerMaterial = useMemo(
+    () =>
+      new THREE.MeshStandardMaterial({ map: loadedTexture, alphaHash: true }),
+    [loadedTexture]
+  );
+
+  // the snowboard's uv island overlapped the side wall's in the bake, which painted a
+  // flat copy of the board onto that wall. baked.webp has the wall painted clean, so
+  // the board reads its graphic from bataleon.webp, a crop of the old atlas whose
+  // top-left corner sat at (1768, 3872). repeat/offset map the atlas uvs onto the crop.
+  const bataleonTexture = useTexture(BATALEON_TEXTURE);
+  const bataleonMaterial = useMemo(() => {
+    const atlasSize = 4096;
+    const { width, height } = bataleonTexture.image;
+    bataleonTexture.colorSpace = THREE.SRGBColorSpace;
+    bataleonTexture.flipY = false;
+    bataleonTexture.repeat.set(atlasSize / width, atlasSize / height);
+    bataleonTexture.offset.set(-1768 / width, -3872 / height);
+    return new THREE.MeshStandardMaterial({ map: bataleonTexture });
+  }, [bataleonTexture]);
+
   //load the painting as separate texture
   const paintingTexture = useTexture("/isometric-room/3d-model/irlo.webp");
 
@@ -61,54 +87,140 @@ export default function Model({ cameraControlsRef, ...props }) {
   //active tooltip state
   const [activeToolTip, setActiveTooltip] = useState(null);
 
-  //change cursor on hover
-  const [hovered, setHover] = useState();
-  useCursor(hovered);
-
   // HAVE A SIT functionality
 
-  //state
-  const [isSeated, setIsSeated] = useState();
+  //state: null = standing, "chair" = at the desk, "sofa" = watching the tv
+  const [seat, setSeat] = useState(null);
+  const isStanding = seat === null;
 
-  //the box I want to fit the camera on
-  const meshRef = useRef();
+  //hovered seat: null | "chair" | "sofa". Seats are only clickable while standing
+  const [hoveredSeat, setHoveredSeat] = useState(null);
+  useCursor(isStanding && hoveredSeat !== null);
+  const unhover = (name) => () =>
+    setHoveredSeat((current) => (current === name ? null : current));
+
+  // the "Click to sit" tooltip follows the pointer while it's over a seat
+  const rootRef = useRef();
+  const seatTooltipRef = useRef();
+  const trackSeatPointer = (e) => {
+    if (rootRef.current && seatTooltipRef.current)
+      seatTooltipRef.current.position.copy(
+        rootRef.current.worldToLocal(e.point.clone())
+      );
+  };
+
+  //the boxes I want to fit the camera on
+  const meshRef = useRef(); // desk
+  const tvScreenRef = useRef(); // tv screen
+  const sofaRef = useRef(); // sofa
 
   //handle sit down
   useEffect(() => {
-    if (isSeated === null) {
-      //do nothing
-    } else if (!isSeated) {
-      cameraControlsRef.current?.reset(true);
-    } else {
-      const controls = cameraControlsRef.current;
-      if (!controls || !meshRef.current) return;
+    const controls = cameraControlsRef.current;
+    if (!controls) return;
 
-      // Move target, angle and zoom together in one transition from wherever the
-      // camera is. fitToBox used to snap instantly to the nearest axis first, which
-      // from the chair side dropped the camera level with the desk, behind the shelf.
-      const box = new THREE.Box3().setFromObject(meshRef.current);
-      const center = box.getCenter(new THREE.Vector3());
-      const size = box.getSize(new THREE.Vector3());
-      const { camera } = controls;
+    if (seat === null) {
+      controls.reset(true);
+      return;
+    }
 
-      // the seated view looks along +x, so the desk's depth (z) fills the screen width
-      const zoom = Math.min(
-        (camera.right - camera.left) / size.z,
-        (camera.top - camera.bottom) / size.y
+    // Move target, angle and zoom together in one transition from wherever the
+    // camera is. fitToBox used to snap instantly to the nearest axis first, which
+    // from the chair side dropped the camera level with the desk, behind the shelf.
+    const fitTarget = seat === "chair" ? meshRef.current : tvScreenRef.current;
+    if (!fitTarget) return;
+    const box = new THREE.Box3().setFromObject(fitTarget);
+    const center = box.getCenter(new THREE.Vector3());
+    const size = box.getSize(new THREE.Vector3());
+    const { camera } = controls;
+    const zoomToFit = (width, height) =>
+      Math.min(
+        (camera.right - camera.left) / width,
+        (camera.top - camera.bottom) / height
       );
 
+    if (seat === "chair") {
+      // looks along +x, so the desk's depth (z) fills the screen width
       controls.setLookAt(-6.9, 2.3, -0.5, center.x, center.y, center.z, true);
-      controls.zoomTo(zoom, true);
+      controls.zoomTo(zoomToFit(size.z, size.y), true);
+    } else {
+      // eye level from the sofa: a level look straight at the tv, which stays
+      // centred. The camera stays outside the room the whole way, so it never
+      // slices through furniture; the sofa corner behind you dissolves instead
+      // (see sofaCornerMaterial). The tiny x offset keeps the azimuth just under
+      // 2π, inside the controls' limits, instead of wrapping to 0.
+      controls.setLookAt(
+        center.x - 0.001,
+        center.y,
+        center.z + 8,
+        center.x,
+        center.y,
+        center.z,
+        true
+      );
+      // zoomed out so the tv takes about a third of the width and the room shows
+      // around it. Raise the factor to zoom out further, lower it to zoom in.
+      const sofaFraming = 3.2;
+      controls.zoomTo(
+        zoomToFit(size.x * sofaFraming, size.y * sofaFraming),
+        true
+      );
     }
-  }, [isSeated, cameraControlsRef]);
+  }, [seat, cameraControlsRef]);
 
-  const handleClickChair = () => {
-    setIsSeated(!isSeated);
+  // dissolve the sofa corner while seated on the sofa. It fades as the view comes
+  // down to eye level, where it would block the tv and the floor is too flat to
+  // show its baked shadow, so the shadow never shows without it. Tilting the view
+  // back down, or standing up, brings it back.
+  useFrame((_, delta) => {
+    const material = sofaCornerMaterial;
+    const polar = cameraControlsRef.current?.polarAngle ?? 0;
+    const target =
+      seat === "sofa" ? 1 - THREE.MathUtils.smoothstep(polar, 1.35, 1.5) : 1;
+    material.opacity = THREE.MathUtils.damp(material.opacity, target, 10, delta);
+    // snap the tail, or alphaHash leaves a few speckles at 0.999
+    if (Math.abs(material.opacity - target) < 0.005) material.opacity = target;
+    material.visible = material.opacity > 0;
+  });
+
+  // a press that moves further than this (px) is a camera drag, not a click
+  const CLICK_SLOP = 5;
+
+  // clicking a seat sits on it; while seated, the handler below stands up instead
+  const handleClickSeat = (name) => (e) => {
+    if (!isStanding || e.delta > CLICK_SLOP) return;
+    setSeat(name);
   };
 
-  const handleClickDesk = () => {
-    if (isSeated) setIsSeated(!isSeated);
-  };
+  // the nav's chair and sofa buttons toggle their seat, and switch over from the other one
+  const handleSeatNav = () => setSeat(seat === "chair" ? null : "chair");
+  const handleSofaNav = () => setSeat(seat === "sofa" ? null : "sofa");
+
+  // while seated, a click anywhere on the scene or Esc stands up. Listening on the
+  // canvas leaves the tooltip dots and the monitor/laptop websites clickable.
+  const gl = useThree((state) => state.gl);
+  useEffect(() => {
+    if (isStanding) return;
+    const canvas = gl.domElement;
+    let down = null;
+    const onPointerDown = (e) => (down = { x: e.clientX, y: e.clientY });
+    const onClick = (e) => {
+      const moved = down && Math.hypot(e.clientX - down.x, e.clientY - down.y);
+      if (moved > CLICK_SLOP) return;
+      setSeat(null);
+    };
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") setSeat(null);
+    };
+    canvas.addEventListener("pointerdown", onPointerDown);
+    canvas.addEventListener("click", onClick);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      canvas.removeEventListener("pointerdown", onPointerDown);
+      canvas.removeEventListener("click", onClick);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [isStanding, gl]);
 
   //tooltips functionality
   const handleActiveToolTip = (id) => {
@@ -134,12 +246,14 @@ export default function Model({ cameraControlsRef, ...props }) {
   }, [activeToolTip]);
 
   useEffect(() => {
-    document.addEventListener("sitOnTheChair", handleClickChair);
+    document.addEventListener("sitOnTheChair", handleSeatNav);
+    document.addEventListener("sitOnTheSofa", handleSofaNav);
     console.log("event added");
     return () => {
-      document.removeEventListener("sitOnTheChair", handleClickChair);
+      document.removeEventListener("sitOnTheChair", handleSeatNav);
+      document.removeEventListener("sitOnTheSofa", handleSofaNav);
     };
-  }, [isSeated]);
+  }, [seat]);
 
   //chair animation
   const topChairRef = useRef();
@@ -157,9 +271,9 @@ export default function Model({ cameraControlsRef, ...props }) {
   if (!loadedTexture) return null;
 
   return (
-    <group {...props} dispose={null}>
+    <group ref={rootRef} {...props} dispose={null}>
       {/* TV SCREEN - custom plane */}
-      <mesh position={[-0.257, 1.248, -1.838]}>
+      <mesh ref={tvScreenRef} position={[-0.257, 1.248, -1.838]}>
         <planeGeometry args={[1.29, 0.78]} />
         <ShadersVideo src={"./video/text-video.webm"} />
       </mesh>
@@ -275,7 +389,7 @@ export default function Model({ cameraControlsRef, ...props }) {
       </mesh>
       {/* up | irlo painting */}
       {/* DESK GROUP FOR CLICK TO ZOOM */}
-      <group onClick={handleClickDesk} ref={meshRef}>
+      <group ref={meshRef}>
         {/* displays with iframe on it */}
         <mesh
           position-x={1.5}
@@ -357,14 +471,15 @@ export default function Model({ cameraControlsRef, ...props }) {
       ></mesh>
       {/* down| OBJECT WITH DESCRIPTIONS */}
       <mesh
-        onClick={handleClickChair}
+        onClick={handleClickSeat("chair")}
         ref={topChairRef}
         geometry={nodes.eamsChair.geometry}
         material={bakedTexture}
         position={[0.85, 0.556, -0.515]}
-        onPointerOver={() => setHover(true)}
-        onPointerOut={() => setHover(false)}
-      ></mesh>
+        onPointerOver={() => setHoveredSeat("chair")}
+        onPointerOut={unhover("chair")}
+        onPointerMove={trackSeatPointer}
+      />
       <mesh
         castShadow
         receiveShadow
@@ -424,35 +539,37 @@ export default function Model({ cameraControlsRef, ...props }) {
       {/* down | couch area */}
       <mesh
         geometry={nodes.ikeaBedsideTable.geometry}
-        material={bakedTexture}
+        material={sofaCornerMaterial}
         position={[-1.849, 0.097, 1.422]}
         rotation={[0, Math.PI / 2, 0]}
       >
-        {activeToolTip != "couch" ? (
-          <Html
-            center
-            position={ROOM_OBJECTS.ikeaCouch.buttonPosition}
-            distanceFactor={0.003}
-          >
-            <div
-              onClick={() => handleActiveToolTip("couch")}
-              style={{ cursor: "pointer" }}
-              className="w-5 h-5 rounded-full bg-orange-500"
-            ></div>
-          </Html>
-        ) : (
-          <Html
-            center
-            position={ROOM_OBJECTS.ikeaCouch.buttonPosition}
-            distanceFactor={0.003}
-          >
-            <div
-              onClick={() => handleActiveToolTip("couch")}
-              style={{ cursor: "pointer" }}
-              className="w-5 h-5 rounded-full bg-blue-600"
-            ></div>
-          </Html>
-        )}
+        {/* hidden on the sofa, where the side table has dissolved */}
+        {seat !== "sofa" &&
+          (activeToolTip != "couch" ? (
+            <Html
+              center
+              position={ROOM_OBJECTS.ikeaCouch.buttonPosition}
+              distanceFactor={0.003}
+            >
+              <div
+                onClick={() => handleActiveToolTip("couch")}
+                style={{ cursor: "pointer" }}
+                className="w-5 h-5 rounded-full bg-orange-500"
+              ></div>
+            </Html>
+          ) : (
+            <Html
+              center
+              position={ROOM_OBJECTS.ikeaCouch.buttonPosition}
+              distanceFactor={0.003}
+            >
+              <div
+                onClick={() => handleActiveToolTip("couch")}
+                style={{ cursor: "pointer" }}
+                className="w-5 h-5 rounded-full bg-blue-600"
+              ></div>
+            </Html>
+          ))}
 
         <Html
           center
@@ -465,20 +582,25 @@ export default function Model({ cameraControlsRef, ...props }) {
       </mesh>
       <mesh
         geometry={nodes.appleRemote.geometry}
-        material={bakedTexture}
+        material={sofaCornerMaterial}
         position={[-1.862, 0.541, 1.347]}
         rotation={[0, 0.093, 0]}
       />
       <mesh
+        ref={sofaRef}
+        onClick={handleClickSeat("sofa")}
         geometry={nodes.sofa.geometry}
-        material={bakedTexture}
+        material={sofaCornerMaterial}
         position={[0.087, 0.65, 2.024]}
         rotation={[1.889, 0, 0]}
         scale={[0.401, 0.221, 0.276]}
+        onPointerOver={() => setHoveredSeat("sofa")}
+        onPointerOut={unhover("sofa")}
+        onPointerMove={trackSeatPointer}
       />
       <mesh
         geometry={nodes.cup.geometry}
-        material={bakedTexture}
+        material={sofaCornerMaterial}
         position={[-1.771, 0.568, 1.355]}
       />
       {/* up | couch area */}
@@ -596,7 +718,7 @@ export default function Model({ cameraControlsRef, ...props }) {
       {/* down | snowboarding setup */}
       <mesh
         geometry={nodes.bataleon.geometry}
-        material={bakedTexture}
+        material={bataleonMaterial}
         position={[-1.902, 1.325, -1.963]}
         rotation={[Math.PI / 2, Math.PI / 2, 0]}
         visible
@@ -1266,13 +1388,13 @@ export default function Model({ cameraControlsRef, ...props }) {
       />
       <mesh
         geometry={nodes.monstera.geometry}
-        material={bakedTexture}
+        material={sofaCornerMaterial}
         position={[1.587, 0.222, 1.673]}
         material-side={THREE.DoubleSide}
       />
       <mesh
         geometry={nodes.coffeeShader.geometry}
-        material={bakedTexture}
+        material={sofaCornerMaterial}
         position={[-1.771, 0.586, 1.355]}
       />
       <mesh
@@ -1352,8 +1474,26 @@ export default function Model({ cameraControlsRef, ...props }) {
         material={bakedTexture}
         position={[1.953, 2.649, -0.503]}
       />
+
+      {/* "Click to sit" tooltip, beside the pointer while it's over the chair or sofa.
+          Its wrapper sits right under the pointer, so it must let the pointer through to
+          the canvas: drei's pointerEvents prop only applies in transform mode, hence the style */}
+      <group ref={seatTooltipRef}>
+        <Html style={{ pointerEvents: "none" }} zIndexRange={[20, 0]}>
+          <div
+            aria-hidden="true"
+            className={`pointer-events-none translate-x-4 translate-y-3.5 whitespace-nowrap rounded-md bg-[#181818] px-2.5 py-1.5 text-sm text-[#f5f5f7] antialiased select-none transition-opacity duration-150 ease-out ${
+              isStanding && hoveredSeat !== null ? "opacity-100" : "opacity-0"
+            }`}
+          >
+            Click to sit
+          </div>
+        </Html>
+      </group>
     </group>
   );
 }
 
 useGLTF.preload("/isometric-room/3d-model/room-components.glb");
+// preloaded so it doesn't add a step to the suspense waterfall of the textures above
+useTexture.preload(BATALEON_TEXTURE);

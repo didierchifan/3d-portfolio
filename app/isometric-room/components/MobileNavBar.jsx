@@ -7,6 +7,7 @@ import AckjaLight from "../navigation-icons/akja.svg";
 import WallLight from "../navigation-icons/wall-lamp.svg";
 import TvLight from "../navigation-icons/tv.svg";
 import ChairNav from "../navigation-icons/chair.svg";
+import SofaNav from "../navigation-icons/sofa.svg";
 
 // import sound from "../navigation-icons/test-loop.wav";
 
@@ -95,6 +96,12 @@ export default function Navigation() {
           onClick={handleTvLight}
         >
           <TvLight fill="#181818" className="w-10 h-10 " />
+        </div>
+        <div
+          className="tooltip-container bg-white hover:bg-orange-500 w-12 h-12  rounded-md flex items-center justify-center "
+          onClick={() => document.dispatchEvent(new Event("sitOnTheSofa"))}
+        >
+          <SofaNav fill="#181818" className="w-10 h-10 " />
         </div>
       </div>
     </>

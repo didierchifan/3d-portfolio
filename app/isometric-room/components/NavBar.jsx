@@ -7,43 +7,49 @@ import AckjaLight from "../navigation-icons/akja.svg";
 import WallLight from "../navigation-icons/wall-lamp.svg";
 import TvLight from "../navigation-icons/tv.svg";
 import ChairNav from "../navigation-icons/chair.svg";
+import SofaNav from "../navigation-icons/sofa.svg";
 
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 
+// Intro walkthrough: once the room has settled, each button lights up in turn
+// with its tooltip open, so visitors learn what every button does.
+const INTRO_DELAY_MS = 2000;
+const INTRO_STEP_MS = 1000; // long enough to read one tooltip
+const INTRO_STEPS = 10; // 9 sidebar buttons + the CV button
+
 export default function Navigation() {
-  // button hover timeout
-  const buttonRefs = useRef([]);
+  const [introIndex, setIntroIndex] = useState(null);
+  const introTimer = useRef(null);
 
   useEffect(() => {
-    const timeouts = [];
-    const startEffect = setTimeout(() => {
-      buttonRefs.current.forEach((button, index) => {
-        if (!button) return;
-
-        // Temporarily change background color
-        const timeout1 = setTimeout(() => {
-          button.classList.remove("bg-white"); // Remove white background
-          button.classList.add("bg-orange-500"); // Add orange background
-
-          // Revert background color after 500ms
-          const timeout2 = setTimeout(() => {
-            button.classList.remove("bg-orange-500"); // Remove orange background
-            button.classList.add("bg-white"); // Reapply white background
-          }, 500); // Duration of orange background
-          timeouts.push(timeout2);
-        }, index * 500); // Delay for each button
-        timeouts.push(timeout1);
-      });
-    }, 2000); // Delay useEffect by 2 seconds
-
-    // Cleanup timeouts on component unmount
-    return () => {
-      clearTimeout(startEffect); // Clear the start delay
-      timeouts.forEach((timeout) => clearTimeout(timeout)); // Clear the inner timeouts
+    let step = 0;
+    const advance = () => {
+      if (step === INTRO_STEPS) {
+        setIntroIndex(null);
+        return;
+      }
+      setIntroIndex(step);
+      step += 1;
+      introTimer.current = setTimeout(advance, INTRO_STEP_MS);
     };
+    introTimer.current = setTimeout(advance, INTRO_DELAY_MS);
+
+    return () => clearTimeout(introTimer.current);
   }, []);
+
+  // the visitor takes over: hovering the nav ends the walkthrough,
+  // so two tooltips are never open at once
+  const stopIntro = () => {
+    clearTimeout(introTimer.current);
+    setIntroIndex(null);
+  };
+
+  const navButtonClass = (index) =>
+    `tooltip-container ${
+      introIndex === index ? "bg-orange-500" : "bg-white"
+    } hover:bg-orange-500 w-12 h-12 rounded-md flex items-center justify-center transition-[background-color,transform] duration-150 ease-out active:scale-[0.96]`;
 
   const handleAmbientLightClick = (e) => {
     const event = new CustomEvent("mainLightButtonClick", {
@@ -81,6 +87,7 @@ export default function Navigation() {
   };
 
   const takeASeatEvent = new Event("sitOnTheChair");
+  const sitOnTheSofaEvent = new Event("sitOnTheSofa");
 
   // sounds
   const shadersSound = useRef(null);
@@ -140,7 +147,7 @@ export default function Navigation() {
   const playTvSound = () => {
     const sound = tvSound.current;
     if (sound) {
-      sound.play().catch((error) => console.log("Playback prevented:", erro));
+      sound.play().catch((error) => console.log("Playback prevented:", error));
     }
   };
   const handleTvAndPlayTvSound = (e) => {
@@ -179,9 +186,10 @@ export default function Navigation() {
       >
         <div
           style={{ right: "1.25rem", position: "absolute", zIndex: 1 }}
-          ref={(el) => (buttonRefs.current[8] = el)}
-          data-tooltip="Download CV"
-          className="tooltip-container tooltip-left top-10 right-10 bg-white hover:bg-orange-500 w-12 h-12 rounded-md flex items-center justify-center"
+          data-tooltip="Open my CV in a new tab"
+          data-tooltip-open={introIndex === 9}
+          onPointerEnter={stopIntro}
+          className={`${navButtonClass(9)} tooltip-left top-10 right-10`}
         >
           <span style={{ color: "#181818", fontWeight: "bold" }}>CV</span>
         </div>
@@ -190,14 +198,15 @@ export default function Navigation() {
       <div
         style={{ backgroundColor: "#181818" }}
         className="flex flex-col gap-10"
+        onPointerEnter={stopIntro}
       >
         {/* about me + shaders sections */}
         <div className="mb-auto self-start flex flex-col gap-10 mt-10 pl-5">
           <div
             // style={{ backgroundColor: "#F5F5F7" }}
-            ref={(el) => (buttonRefs.current[0] = el)}
-            data-tooltip="About me"
-            className="tooltip-container bg-white hover:bg-orange-500 w-12 h-12 rounded-md flex items-center justify-center "
+            data-tooltip="Read about me"
+            data-tooltip-open={introIndex === 0}
+            className={navButtonClass(0)}
           >
             <Link href="./about-me">
               <AboutMe fill="#181818" className="w-10 h-10" />
@@ -207,9 +216,9 @@ export default function Navigation() {
           {/* SHADERS LIBRARY ROUTER => async sound */}
           <div
             // style={{ backgroundColor: "#F5F5F7" }}
-            ref={(el) => (buttonRefs.current[1] = el)}
-            data-tooltip="Shaders"
-            className="tooltip-container bg-white hover:bg-orange-500 w-12 h-12 rounded-md flex items-center justify-center"
+            data-tooltip="Explore my shader library"
+            data-tooltip-open={introIndex === 1}
+            className={navButtonClass(1)}
             onClick={playOnClick}
           >
             <audio ref={shadersSound}>
@@ -226,9 +235,9 @@ export default function Navigation() {
         <div className="flex flex-col gap-10 pl-5 pr-5 mb-10">
           <div
             // style={{ backgroundColor: "#F5F5F7" }}
-            ref={(el) => (buttonRefs.current[2] = el)}
-            data-tooltip="Light Switch"
-            className="tooltip-container bg-white hover:bg-orange-500 w-12 h-12 rounded-md flex items-center justify-center"
+            data-tooltip="Turn the main light on or off"
+            data-tooltip-open={introIndex === 2}
+            className={navButtonClass(2)}
             onClick={handleAmbientLightandPlaySound}
           >
             <audio ref={neon}>
@@ -240,9 +249,9 @@ export default function Navigation() {
           </div>
           <div
             // style={{ backgroundColor: "#F5F5F7" }}
-            ref={(el) => (buttonRefs.current[3] = el)}
-            data-tooltip="Donut Lamp"
-            className="tooltip-container bg-white hover:bg-orange-500 w-12 h-12  rounded-md flex items-center justify-center "
+            data-tooltip="Turn the donut lamp on or off"
+            data-tooltip-open={introIndex === 3}
+            className={navButtonClass(3)}
             onClick={handleDonutLightandPlayDonut}
           >
             <audio ref={donut}>
@@ -254,9 +263,9 @@ export default function Navigation() {
           </div>
           <div
             // style={{ backgroundColor: "#F5F5F7" }}
-            ref={(el) => (buttonRefs.current[4] = el)}
-            data-tooltip="Akja Lamp"
-            className="tooltip-container bg-white hover:bg-orange-500 w-12 h-12  rounded-md flex items-center justify-center "
+            data-tooltip="Turn the Akja lamp on or off"
+            data-tooltip-open={introIndex === 4}
+            className={navButtonClass(4)}
             onClick={handleLampSoundandPlayLampSound}
           >
             <audio ref={lampSound}>
@@ -267,9 +276,9 @@ export default function Navigation() {
           </div>
           <div
             // style={{ backgroundColor: "#F5F5F7" }}
-            ref={(el) => (buttonRefs.current[5] = el)}
-            data-tooltip="Wall Lamp"
-            className="tooltip-container bg-white hover:bg-orange-500 w-12 h-12  rounded-md flex items-center justify-center "
+            data-tooltip="Turn the wall lamp on or off"
+            data-tooltip-open={introIndex === 5}
+            className={navButtonClass(5)}
             onClick={handleWallLampAndPlayWallLampSound}
           >
             <audio ref={wallLampSound}>
@@ -281,9 +290,9 @@ export default function Navigation() {
 
           <div
             // style={{ backgroundColor: "#F5F5F7" }}
-            data-tooltip="TV Ambient Light"
-            ref={(el) => (buttonRefs.current[6] = el)}
-            className="tooltip-container bg-white hover:bg-orange-500 w-12 h-12  rounded-md flex items-center justify-center "
+            data-tooltip="Turn the TV backlight on or off"
+            data-tooltip-open={introIndex === 6}
+            className={navButtonClass(6)}
             onClick={handleTvAndPlayTvSound}
           >
             <audio ref={tvSound}>
@@ -295,9 +304,9 @@ export default function Navigation() {
 
           <div
             // style={{ backgroundColor: "#F5F5F7" }}
-            data-tooltip="Have a sit!"
-            ref={(el) => (buttonRefs.current[7] = el)}
-            className="tooltip-container bg-white hover:bg-orange-500 w-12 h-12 rounded-md flex items-center justify-center"
+            data-tooltip="Take a seat at the desk"
+            data-tooltip-open={introIndex === 7}
+            className={navButtonClass(7)}
             onClick={() => {
               document.dispatchEvent(takeASeatEvent);
               playChair();
@@ -309,6 +318,18 @@ export default function Navigation() {
             </audio>
 
             <ChairNav fill="#181818" className="w-10 h-10 " />
+          </div>
+
+          <div
+            data-tooltip="Sit on the sofa"
+            data-tooltip-open={introIndex === 8}
+            className={navButtonClass(8)}
+            onClick={() => {
+              document.dispatchEvent(sitOnTheSofaEvent);
+              playChair();
+            }}
+          >
+            <SofaNav fill="#181818" className="w-10 h-10 " />
           </div>
         </div>
       </div>
