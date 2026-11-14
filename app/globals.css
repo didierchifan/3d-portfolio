@@ -176,6 +176,16 @@ body {
   z-index: 0;
 }
 
+.htmlMonitorScreen iframe {
+  display: block;
+  width: 1920px;
+  height: 1084px;
+  border: none;
+  background: #000000;
+  overflow: hidden;
+  z-index: 0;
+}
+
 .iframe--div {
   z-index: 0;
   position: relative;

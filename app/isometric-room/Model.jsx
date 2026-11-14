@@ -12,6 +12,7 @@ import {
 } from "@react-three/drei";
 import { ROOM_OBJECTS } from "./tooltipData";
 import ShadersVideo from "./components/VideoTv";
+import useMediaQuery from "./components/useQuery";
 import { useControls } from "leva";
 
 // custom hook for texture loading
@@ -47,6 +48,16 @@ export default function Model({ cameraControlsRef, ...props }) {
   cvImage.colorSpace = THREE.SRGBColorSpace;
   cvImage.flipY = "true";
 
+  // the monitor embeds didierchifan.com, which is this room. The "?embedded" query keeps
+  // browsers from blocking a frame whose URL matches its parent, and the embedded copy
+  // skips its own monitor iframe so the room nests once instead of forever.
+  // Desktop only, so phones never download a second copy of the scene.
+  const isDesktop = useMediaQuery("(min-width: 768px)");
+  const [isEmbedded] = useState(
+    () => typeof window !== "undefined" && window.self !== window.top
+  );
+  const showMonitorSite = isDesktop && !isEmbedded;
+
   //active tooltip state
   const [activeToolTip, setActiveTooltip] = useState(null);
 
@@ -69,9 +80,25 @@ export default function Model({ cameraControlsRef, ...props }) {
     } else if (!isSeated) {
       cameraControlsRef.current?.reset(true);
     } else {
-      cameraControlsRef.current?.fitToBox(meshRef.current).then(() => {
-        cameraControlsRef.current?.setPosition(-6.9, 2.3, -0.5, true);
-      });
+      const controls = cameraControlsRef.current;
+      if (!controls || !meshRef.current) return;
+
+      // Move target, angle and zoom together in one transition from wherever the
+      // camera is. fitToBox used to snap instantly to the nearest axis first, which
+      // from the chair side dropped the camera level with the desk, behind the shelf.
+      const box = new THREE.Box3().setFromObject(meshRef.current);
+      const center = box.getCenter(new THREE.Vector3());
+      const size = box.getSize(new THREE.Vector3());
+      const { camera } = controls;
+
+      // the seated view looks along +x, so the desk's depth (z) fills the screen width
+      const zoom = Math.min(
+        (camera.right - camera.left) / size.z,
+        (camera.top - camera.bottom) / size.y
+      );
+
+      controls.setLookAt(-6.9, 2.3, -0.5, center.x, center.y, center.z, true);
+      controls.zoomTo(zoom, true);
     }
   }, [isSeated, cameraControlsRef]);
 
@@ -137,10 +164,32 @@ export default function Model({ cameraControlsRef, ...props }) {
         <ShadersVideo src={"./video/text-video.webm"} />
       </mesh>
 
-      {/* monitor - custom plane */}
-      <mesh position={[1.74, 1.19, -0.502]} rotation={[0, -Math.PI / 2, 0]}>
-        <planeGeometry args={[0.6, 0.35]} />
+      {/* monitor - custom plane, sized and centred on the GLB monitorScreen (0.5996 x 0.3386) */}
+      <mesh position={[1.74, 1.1853, -0.5018]} rotation={[0, -Math.PI / 2, 0]}>
+        <planeGeometry args={[0.5996, 0.3386]} />
         <meshBasicMaterial color={"black"} />
+        {showMonitorSite && (
+          <Html
+            transform
+            wrapperClass="htmlMonitorScreen"
+            style={{
+              width: "1920px",
+              height: "1084px",
+              border: "none",
+              background: "#000000",
+              overflow: "hidden",
+              zIndex: 0,
+            }}
+            // 1920px * (0.1249 / 400) = 0.5996 world units, the screen's width
+            distanceFactor={0.1249}
+            position={[0, 0, 0.001]}
+          >
+            <iframe
+              src="https://didierchifan.com/?embedded=1"
+              title="didierchifan.com"
+            />
+          </Html>
+        )}
       </mesh>
 
       {/* ipad */}
