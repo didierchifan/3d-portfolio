@@ -54,8 +54,9 @@ export default function Navigation() {
   return (
     <>
       <div
-        style={{ backgroundColor: "#181818", minWidth: "100vw" }}
-        className="fixed bottom-0 flex align-center justify-between order-2 p-5 z-10"
+        // sits above the time axis
+        style={{ backgroundColor: "#181818", minWidth: "100vw", bottom: "var(--time-axis-h, 0px)" }}
+        className="fixed flex align-center justify-between order-2 p-5 z-10"
       >
         <div
           // style={{ backgroundColor: "#F5F5F7" }}

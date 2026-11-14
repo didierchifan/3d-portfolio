@@ -34,3 +34,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# time-travel lab: history of saved variations (the shipped config is app/components/time-travel/travel.config.json)
+/app/lab/time-travel/saved.json

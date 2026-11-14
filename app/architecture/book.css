@@ -50,7 +50,8 @@
   flex-direction: column;
   align-items: center;
   gap: 14px;
-  padding-bottom: 24px;
+  /* Clear of the time axis along the bottom of the screen. */
+  padding-bottom: calc(24px + var(--time-axis-h, 0px));
 }
 
 .arch-crumbs {
@@ -70,7 +71,7 @@
   padding-right: 4px;
   color: var(--arch-muted);
   text-decoration: none;
-  transition: color 160ms ease;
+  transition: color 150ms ease;
 }
 
 .arch-back:hover {
@@ -132,7 +133,7 @@
   font-size: 14px;
   white-space: nowrap;
   color: var(--arch-muted);
-  transition: color 200ms ease;
+  transition: color 150ms ease;
 }
 
 .arch-tab[aria-selected="true"] {
@@ -178,7 +179,9 @@
   transform: translateX(100%);
 }
 
+/* The book centers in the screen above the time axis. */
 .arch-stage {
+  bottom: var(--time-axis-h, 0px);
   display: grid;
   place-items: center;
 }
@@ -187,8 +190,8 @@
 
 .arch-book {
   position: relative;
-  width: min(calc(100vw - 2 * var(--gutter)), calc((100vh - 2 * var(--reserve)) * 2480 / 1535), 1240px);
-  width: min(calc(100vw - 2 * var(--gutter)), calc((100dvh - 2 * var(--reserve)) * 2480 / 1535), 1240px);
+  width: min(calc(100vw - 2 * var(--gutter)), calc((100vh - var(--time-axis-h, 0px) - 2 * var(--reserve)) * 2480 / 1535), 1240px);
+  width: min(calc(100vw - 2 * var(--gutter)), calc((100dvh - var(--time-axis-h, 0px) - 2 * var(--reserve)) * 2480 / 1535), 1240px);
   aspect-ratio: 2480 / 1535;
   touch-action: pan-y pinch-zoom;
   cursor: grab;
@@ -362,7 +365,8 @@
   white-space: nowrap;
   color: var(--arch-ink);
   cursor: pointer;
-  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease, opacity 160ms ease, transform 120ms ease;
+  /* Colors on hover: 150ms. The press scale is feedback: 150ms ease-out, so a release mid-press returns smoothly. */
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, opacity 150ms ease, transform 150ms ease-out;
 }
 
 /* Past the back cover, next opens the following album. */
@@ -501,6 +505,12 @@
   .arch-tilt__phone {
     animation: none;
   }
+
+  .arch-back,
+  .arch-tab,
+  .arch-button {
+    transition: none;
+  }
 }
 
 /* A phone held sideways: the page buttons move to the sides so the book can take the height. */
@@ -548,7 +558,7 @@
   }
 
   .arch-bottom {
-    padding-bottom: 12px;
+    padding-bottom: calc(12px + var(--time-axis-h, 0px));
   }
 
   .arch-controls .arch-button {

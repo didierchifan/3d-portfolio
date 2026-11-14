@@ -1,7 +1,18 @@
-import { Inter } from "next/font/google";
+import { Archivo, Inter } from "next/font/google";
 import "./globals.css";
+import TimeTravel from "./components/time-travel/TimeTravel";
 
 const inter = Inter({ subsets: ["latin"] });
+
+// The time travel's display face: its width axis lets a year squeeze and stretch. Not preloaded; the
+// travel engine fetches it on idle, before the first trip.
+const archivo = Archivo({
+  subsets: ["latin"],
+  axes: ["wdth"],
+  variable: "--font-archivo",
+  preload: false,
+  display: "swap",
+});
 
 export const metadata = {
   title: "Didier Chifan | Portfolio",
@@ -10,8 +21,10 @@ export const metadata = {
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="en">
-      <body className={inter.className}>{children}</body>
+    <html lang="en" className={archivo.variable}>
+      <body className={inter.className}>
+        <TimeTravel>{children}</TimeTravel>
+      </body>
     </html>
   );
 }

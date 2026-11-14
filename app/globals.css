@@ -101,10 +101,17 @@ body {
   width: 250px;
   text-wrap: wrap;
   text-decoration: none;
-  /* fade in animation in css */
+  /* A tooltip entering: fast start (ease-out), 200ms. */
   opacity: 0;
-  animation: fadeIn 0.5s ease-in forwards;
+  animation: fadeIn 200ms ease-out forwards;
   z-index: 9;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .label > div {
+    opacity: 1;
+    animation: none;
+  }
 }
 
 @keyframes fadeIn {
@@ -145,7 +152,8 @@ body {
   -webkit-font-smoothing: antialiased;
   opacity: 0;
   transition-property: opacity, transform;
-  transition-duration: 150ms;
+  /* Closing: quicker than opening (the open state below sets 150ms). */
+  transition-duration: 100ms;
   transition-timing-function: ease-out;
   pointer-events: none;
   z-index: 9;
@@ -163,11 +171,13 @@ body {
 .tooltip-container[data-tooltip-open="true"]::after {
   opacity: 1;
   transform: translate(0, -50%);
+  transition-duration: 150ms;
 }
 
+/* Reduced motion: the tooltip simply appears and disappears. */
 @media (prefers-reduced-motion: reduce) {
   .tooltip-container::after {
-    transition-property: opacity;
+    transition: none;
     transform: translate(0, -50%);
   }
 }

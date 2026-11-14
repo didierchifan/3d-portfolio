@@ -1,0 +1,130 @@
+/* The lab: one full-screen stage at real size, the panel, a rail of saved variations, a HUD. */
+
+.lab {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: #181818;
+  cursor: pointer;
+}
+
+.lab-page {
+  position: fixed;
+  inset: 0;
+}
+
+.lab-shot {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
+  opacity: 0;
+  pointer-events: none;
+  user-select: none;
+}
+
+.lab-shot[data-initial] {
+  opacity: 1;
+}
+
+.lab-ui {
+  position: fixed;
+  z-index: 70;
+  margin: 0;
+  font: 500 12px/1.4 ui-sans-serif, system-ui, sans-serif;
+  cursor: auto;
+}
+
+.lab-panel {
+  top: 0;
+  right: 0;
+}
+
+.lab-hud {
+  left: 16px;
+  bottom: calc(var(--time-axis-h, 0px) + 14px);
+  color: #fff;
+  mix-blend-mode: difference;
+  pointer-events: none;
+}
+
+.lab-hud p {
+  margin: 0;
+}
+
+.lab-hud__help {
+  opacity: 0.65;
+}
+
+.lab-rail {
+  top: 12px;
+  left: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: calc(100vh - var(--time-axis-h, 0px) - 80px);
+  overflow: auto;
+  padding: 8px;
+  border-radius: 8px;
+  background: rgb(24 24 24 / 0.86);
+  color: #ebe9e4;
+}
+
+.lab-rail__title {
+  margin: 0 0 2px;
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  opacity: 0.6;
+}
+
+.lab-rail__empty {
+  margin: 0;
+  opacity: 0.6;
+}
+
+.lab-rail__item {
+  display: grid;
+  grid-template-columns: 4.5em 5.5em auto;
+  gap: 6px;
+  align-items: baseline;
+  padding: 5px 8px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: rgb(255 255 255 / 0.06);
+  color: inherit;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+  cursor: pointer;
+}
+
+.lab-rail__item:hover {
+  background: rgb(255 255 255 / 0.12);
+}
+
+.lab-rail__item:focus-visible {
+  outline: 2px solid #f97316;
+  outline-offset: 1px;
+}
+
+.lab-rail__item[data-live] {
+  border-color: #f97316;
+}
+
+.lab-rail__time {
+  opacity: 0.55;
+}
+
+.lab-toast {
+  top: 14px;
+  left: 50%;
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: #181818;
+  color: #ebe9e4;
+  transform: translateX(-50%);
+  box-shadow: 0 6px 20px -8px rgb(0 0 0 / 0.5);
+}

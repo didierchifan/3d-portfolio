@@ -19,6 +19,7 @@ import { SpeedInsights } from "@vercel/speed-insights/next";
 import { Analytics } from "@vercel/analytics/react";
 
 import AmbientSound from "./isometric-room/components/AmbientSound";
+import TravelReady from "./components/time-travel/TravelReady";
 
 export default function Homepage() {
   // @TODO Add an useEffect withouth a dependency so that you render the loading component once.
@@ -41,7 +42,7 @@ export default function Homepage() {
       <div className="flex flex-col md:flex-row h-screen">
         {isMobile ? <MobileNavTopBar /> : <></>}
         {isMobile ? <MobileNavBar /> : <Navigation />}
-        <div className="flex-grow">
+        <div className="flex-grow relative">
           <Canvas
             gl={{ toneMapping: NoToneMapping }}
             shadows
@@ -59,15 +60,27 @@ export default function Homepage() {
             }}
           >
             <Experience />
+            {/* Tells a time travel waiting under its cover that the room has drawn. */}
+            <TravelReady />
           </Canvas>
+          {/* The room fades into the dark under the time axis, so the axis always reads on ink. */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 bottom-0"
+            style={{
+              height: "calc(var(--time-axis-h, 0px) + 28px)",
+              background: "linear-gradient(to bottom, rgb(24 24 24 / 0), #181818 55%)",
+            }}
+          />
         </div>
 
         {isMobile ? (
           <></>
         ) : (
           <div
-            style={{ right: "1.25rem" }}
-            className="fixed w-36 h-20 bottom-2 right-10 rounded-md text-xs text-justify"
+            // sits above the time axis
+            style={{ right: "1.25rem", bottom: "calc(var(--time-axis-h, 0px) + 0.5rem)" }}
+            className="fixed w-36 h-20 right-10 rounded-md text-xs text-justify"
           >
             <p>
               Build with Next.js, React Three Fiber and Blender 3D model: Didier

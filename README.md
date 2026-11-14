@@ -20,6 +20,12 @@ You can start editing the page by modifying `app/page.js`. The page auto-updates
 
 This project uses [`next/font`](https://nextjs.org/docs/basic-features/font-optimization) to automatically optimize and load Inter, a custom Google Font.
 
+## Time axis and time travel
+
+`/` (2022, discovering WebGL) and `/architecture` (2018, the architecture master degree) sit on a time axis at the bottom of the screen; moving between them plays a horizontal page transition. The eras are in `app/components/time-travel/stations.js`.
+
+The transition's look is one config file, `app/components/time-travel/travel.config.json`. To change it, run `npm run dev`: on `/` and `/architecture` a collapsed "Time travel" leva panel (dev only) holds every knob. Changes apply to the next trip; "new variation" draws a seeded config and travels; "save to config file" rewrites `travel.config.json`, which is what production ships. For side-by-side exploring there is also a lab at [http://localhost:3000/lab/time-travel](http://localhost:3000/lab/time-travel) (dev only): click the stage for a new variation, press S to save. It keeps a history of saved variations in `app/lab/time-travel/saved.json` (not committed).
+
 ## Learn More
 
 To learn more about Next.js, take a look at the following resources:

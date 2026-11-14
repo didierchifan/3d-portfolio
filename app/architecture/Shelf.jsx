@@ -52,7 +52,8 @@ export default function Shelf({ albums }) {
     gsap.to(pill.current, {
       x: tab.offsetLeft,
       width: tab.offsetWidth,
-      duration: animate && !prefersReducedMotion() ? 0.55 : 0,
+      // An indicator moving on screen: in-out, 300ms.
+      duration: animate && !prefersReducedMotion() ? 0.3 : 0,
       ease: "power3.inOut",
       overwrite: true,
     });
@@ -97,7 +98,8 @@ export default function Shelf({ albums }) {
       if (Math.abs(gsap.getProperty(incoming, "xPercent")) > 99) gsap.set(incoming, { xPercent: dir * 100, scale: 0.84 });
       switching.current = gsap
         .timeline({
-          defaults: { duration: prefersReducedMotion() ? 0 : 1, ease: "power3.inOut" },
+          // Two full-screen albums trading places: longer travel than UI, so 650ms, still in-out.
+          defaults: { duration: prefersReducedMotion() ? 0 : 0.65, ease: "power3.inOut" },
           // Keyboard readers carry on in the new album once it has arrived.
           onComplete: () => (focusBook || hadFocus) && incoming.querySelector(".arch-book")?.focus({ preventScroll: true }),
         })

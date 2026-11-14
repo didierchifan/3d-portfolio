@@ -1,0 +1,614 @@
+/* Time travel: the time axis at the bottom of the eras, and the cover that carries the screen from one
+   era to the next. The axis blends with whatever is under it (difference), so it reads on the ink room,
+   on the paper albums and on every cover in between without ever changing color. */
+
+/* The axis's band, the margin under it, and the total height pages keep clear of. */
+:root:has(.tt-axis) {
+  --time-axis-band: 52px;
+  --time-axis-gap: 24px;
+  --time-axis-h: calc(var(--time-axis-band) + var(--time-axis-gap) + env(safe-area-inset-bottom, 0px));
+}
+
+@media (max-width: 768px) {
+  :root:has(.tt-axis) {
+    --time-axis-gap: 16px;
+  }
+}
+
+/* ---------- Page layers ---------- */
+
+/* A box the size of the screen, so fixed pages (the albums) keep their size while the page moves. */
+.tt-page[data-station] {
+  position: relative;
+  min-height: 100vh;
+  isolation: isolate;
+}
+
+/* Shows around a page that moves or shrinks: always that page's own color, never the body's. */
+.tt-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+
+.tt-dim {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: #000;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* ---------- Axis ---------- */
+
+/* A strip centered on the screen, the same margin either side, with the needle at its middle. The
+   ruler inside always runs past both ends, which fade out. */
+.tt-axis {
+  --tt-width: min(calc(100vw - 64px), 1080px);
+  --tt-ppy: min(120px, calc((var(--tt-width) / 2 - 80px) / var(--tt-span)));
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 60;
+  width: var(--tt-width);
+  height: var(--time-axis-h);
+  margin-inline: auto;
+  color: #fff;
+  mix-blend-mode: difference;
+  pointer-events: none;
+  overflow: clip;
+  font-size: 12px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 8%, #000 92%, transparent);
+  mask-image: linear-gradient(to right, transparent, #000 8%, #000 92%, transparent);
+}
+
+.tt-axis__probe {
+  position: absolute;
+  width: var(--tt-ppy);
+  height: 0;
+  visibility: hidden;
+}
+
+/* Year 0 of the ruler sits under the needle at the center; the transform slides it. */
+.tt-axis__ruler {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--time-axis-gap) + env(safe-area-inset-bottom, 0px));
+  height: var(--time-axis-band);
+  width: 0;
+  will-change: transform;
+}
+
+/* No entrance on page load: the axis is simply there, at rest. */
+.tt-axis__scale {
+  position: absolute;
+  inset: 0;
+}
+
+.tt-axis__base {
+  position: absolute;
+  left: 0;
+  bottom: 22px;
+  height: 1px;
+  background: currentColor;
+  opacity: 0.32;
+}
+
+/* Quarter ticks hang from the base line; each year gets a longer one and its number. */
+.tt-axis__base::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 1px;
+  height: 3px;
+  background: repeating-linear-gradient(to right, currentColor 0 1px, transparent 1px calc(var(--tt-ppy) / 4));
+}
+
+.tt-axis__year {
+  position: absolute;
+  bottom: 15px;
+  width: 1px;
+  height: 7px;
+  background: currentColor;
+  opacity: 0.55;
+}
+
+.tt-axis__label {
+  position: absolute;
+  left: 0;
+  top: 9px;
+  transform: translateX(-50%);
+  font-size: 10px;
+  letter-spacing: 0.02em;
+}
+
+/* Drag the ruler itself between the eras. */
+.tt-axis__grip {
+  position: absolute;
+  bottom: 0;
+  height: 27px;
+  pointer-events: auto;
+  cursor: grab;
+  touch-action: none;
+}
+
+.tt-axis__grip:active {
+  cursor: grabbing;
+}
+
+/* The full band: the stations' box. */
+.tt-axis__stations {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tt-station {
+  position: absolute;
+  bottom: 0;
+  width: 0;
+  height: var(--time-axis-band);
+}
+
+.tt-station__link {
+  color: inherit;
+  text-decoration: none;
+  pointer-events: auto;
+  outline: none;
+}
+
+/* The title sits above the base line: the current era and the past read from the needle rightwards,
+   the future reads leftwards into it. Switching sides is a move on screen (in-out, 300ms); the dimming
+   on hover is a color change (150ms). */
+.tt-station__title {
+  position: absolute;
+  bottom: 28px;
+  left: 0;
+  display: block;
+  padding: 6px 2px;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: -0.005em;
+  opacity: 0.55;
+  transform: translateX(10px);
+  transition:
+    transform 300ms cubic-bezier(0.65, 0, 0.35, 1),
+    opacity 150ms ease;
+}
+
+.tt-station[data-side="future"] .tt-station__title {
+  transform: translateX(calc(-100% - 10px));
+}
+
+.tt-station[data-side="now"] .tt-station__title {
+  opacity: 1;
+}
+
+.tt-station__arrow {
+  position: absolute;
+  top: 6px;
+  display: inline-block;
+  transition:
+    transform 150ms ease-out,
+    opacity 150ms ease;
+}
+
+.tt-station[data-side="past"] .tt-station__title .tt-station__arrow {
+  right: calc(100% + 2px);
+}
+
+.tt-station[data-side="future"] .tt-station__title .tt-station__arrow {
+  left: calc(100% + 2px);
+}
+
+.tt-station[data-side="now"] .tt-station__arrow {
+  opacity: 0;
+}
+
+/* The current era's full title where there is room for it; a short one everywhere else. */
+.tt-station__full {
+  display: none;
+}
+
+@media (min-width: 1200px) {
+  .tt-station[data-side="now"] .tt-station__full {
+    display: inline;
+  }
+
+  .tt-station[data-side="now"] .tt-station__short {
+    display: none;
+  }
+}
+
+.tt-station__dot {
+  position: absolute;
+  left: -2.5px;
+  bottom: 20px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.tt-station[data-side="now"] .tt-station__dot {
+  opacity: 0;
+}
+
+.tt-station__year {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  padding: 3px 4px;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.tt-station__arrow--year {
+  position: static;
+  display: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .tt-station__link:hover .tt-station__title {
+    opacity: 1;
+  }
+
+  .tt-station[data-side="past"] .tt-station__link:hover .tt-station__arrow {
+    transform: translateX(-3px);
+  }
+
+  .tt-station[data-side="future"] .tt-station__link:hover .tt-station__arrow {
+    transform: translateX(3px);
+  }
+}
+
+.tt-station__link:focus-visible .tt-station__title {
+  opacity: 1;
+  outline: 1px solid currentColor;
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+/* The needle: fixed at the center, in the accent, so it never blends. */
+.tt-axis-needle {
+  position: fixed;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + var(--time-axis-gap) + 16px);
+  z-index: 61;
+  width: 2px;
+  height: calc(var(--time-axis-band) - 16px);
+  margin-left: -1px;
+  background: #f97316;
+  pointer-events: none;
+}
+
+.tt-axis-readout {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--time-axis-h) + 6px);
+  z-index: 61;
+  transform: translateX(-50%);
+  color: #f97316;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+@media (max-width: 768px) {
+  .tt-axis {
+    --tt-width: calc(100vw - 16px);
+    --tt-ppy: calc((var(--tt-width) / 2 - 40px) / var(--tt-span));
+  }
+
+  .tt-station__title {
+    font-size: 12px;
+  }
+
+  /* Phones: only the current era is named; the other is its year and an arrow. */
+  .tt-station:not([data-side="now"]) .tt-station__title {
+    visibility: hidden;
+  }
+
+  .tt-station:not([data-side="now"]) .tt-station__arrow--year {
+    display: inline;
+  }
+
+  .tt-station[data-side="future"] .tt-station__arrow--year {
+    order: 1;
+  }
+
+  .tt-station__year {
+    display: inline-flex;
+    gap: 3px;
+    padding: 8px 8px 3px;
+  }
+}
+
+/* Reduced motion: nothing moves or fades; states simply change. */
+@media (prefers-reduced-motion: reduce) {
+  .tt-station__title,
+  .tt-station__arrow {
+    transition: none;
+  }
+}
+
+/* ---------- Cover ---------- */
+
+.tt-cover {
+  --tt-accent: #f97316;
+  --tt-size: min(calc(var(--tt-type) * 1vw), 30vh);
+  /* The needle and the year lines stop short of the year and its caption, and of the axis below. */
+  --tt-gap-top: calc(50% - var(--tt-size) * 0.62);
+  --tt-gap-bottom: calc(50% + var(--tt-size) * 0.36 + 8.5rem);
+  --tt-gap-mask: linear-gradient(
+    to bottom,
+    #000 var(--tt-gap-top),
+    transparent var(--tt-gap-top),
+    transparent var(--tt-gap-bottom),
+    #000 var(--tt-gap-bottom),
+    #000 calc(100% - var(--time-axis-h, 0px)),
+    transparent calc(100% - var(--time-axis-h, 0px))
+  );
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  overflow: hidden;
+  visibility: hidden;
+  color: var(--tt-fg);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Hidden until the engine has put every part at its start. */
+.tt-cover[data-live] {
+  visibility: visible;
+}
+
+.tt-cover[data-tone="ink"] {
+  --tt-bg: #181818;
+  --tt-fg: #ebe9e4;
+}
+
+.tt-cover[data-tone="paper"] {
+  --tt-bg: #ebe9e4;
+  --tt-fg: #181818;
+}
+
+/* On the reel the year also never outgrows the space between two years. */
+.tt-cover[data-mode="reel"] {
+  --tt-size: min(calc(var(--tt-type) * 1vw), 30vh, calc(var(--tt-ppy) * 0.36));
+}
+
+.tt-needle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--tt-accent);
+  -webkit-mask-image: var(--tt-gap-mask);
+  mask-image: var(--tt-gap-mask);
+}
+
+.tt-caption {
+  position: absolute;
+  left: 50%;
+  top: calc(50% + var(--tt-size) * 0.36 + 1.5rem);
+  width: min(88vw, 40rem);
+  transform: translateX(-50%);
+  text-align: center;
+}
+
+.tt-caption__kicker {
+  margin: 0 0 0.75rem;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  opacity: 0.6;
+}
+
+.tt-caption__title {
+  margin: 0;
+  font-size: clamp(18px, 2.1vw, 28px);
+  line-height: 1.2;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+
+/* Room above each line's mask for the entrance overshoot. */
+.tt-caption__title .tt-line {
+  padding-top: 0.1em;
+  margin-top: -0.1em;
+}
+
+.tt-num,
+.tt-numeral {
+  font-family: var(--font-archivo), system-ui, sans-serif;
+  font-size: var(--tt-size);
+  font-weight: 800;
+  font-stretch: 100%;
+  line-height: 0.8;
+  letter-spacing: -0.035em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Reel */
+
+.tt-clip {
+  position: absolute;
+  inset: 0;
+}
+
+.tt-track {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  background: var(--tt-bg);
+  will-change: transform;
+}
+
+/* The magnified ruler's quarter ticks, just above the real axis. */
+.tt-track[data-ticks]::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--time-axis-h, 0px) + 1.5vh);
+  height: 2vh;
+  background: repeating-linear-gradient(to right, currentColor 0 1px, transparent 1px var(--tt-tick));
+  background-position: var(--tt-phase) 0;
+  opacity: 0.3;
+}
+
+.tt-cover[data-edge] .tt-track::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: var(--tt-accent);
+}
+
+.tt-cover[data-dir="back"] .tt-track::after {
+  right: 0;
+}
+
+.tt-cover[data-dir="forward"] .tt-track::after {
+  left: 0;
+}
+
+.tt-mark {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 0;
+}
+
+.tt-mark__line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 1px;
+  background: currentColor;
+  opacity: 0.16;
+  -webkit-mask-image: var(--tt-gap-mask);
+  mask-image: var(--tt-gap-mask);
+}
+
+.tt-mark::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: calc(var(--time-axis-h, 0px) + 1.5vh);
+  width: 1px;
+  height: 5vh;
+  background: currentColor;
+  opacity: 0.6;
+}
+
+.tt-num {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  will-change: transform;
+}
+
+/* Years passed on the way are hollow; the one you arrive at is solid. */
+.tt-num[data-hollow] {
+  color: transparent;
+  -webkit-text-stroke: max(1px, calc(var(--tt-size) * 0.007)) var(--tt-fg);
+}
+
+.tt-edge {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 3px;
+  margin-left: -1.5px;
+  background: var(--tt-accent);
+  visibility: hidden;
+}
+
+/* Shutter */
+
+.tt-slices,
+.tt-stage {
+  position: absolute;
+  inset: 0;
+}
+
+.tt-slice {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: var(--tt-bg);
+}
+
+/* Shutter and push: the year as one cell per digit, each cell a mask at the baseline. */
+.tt-numeral {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  display: flex;
+  transform: translate(-50%, -62%);
+}
+
+.tt-digit {
+  display: inline-grid;
+  justify-items: center;
+  padding-bottom: 0.06em;
+  clip-path: inset(-0.4em -0.3em 0 -0.3em);
+}
+
+.tt-digit > span {
+  grid-area: 1 / 1;
+  display: inline-block;
+}
+
+/* Push */
+
+.tt-panel {
+  position: absolute;
+  inset: 0;
+  background: var(--tt-bg);
+  will-change: transform;
+}
+
+.tt-cover[data-edge] .tt-panel::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: var(--tt-accent);
+}
+
+.tt-cover[data-dir="back"] .tt-panel::after {
+  right: -1px;
+}
+
+.tt-cover[data-dir="forward"] .tt-panel::after {
+  left: -1px;
+}
