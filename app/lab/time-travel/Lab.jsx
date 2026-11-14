@@ -11,12 +11,15 @@ import homeShot from "./shots/home.jpg";
 import homeMobileShot from "./shots/home-mobile.jpg";
 import archShot from "./shots/architecture.jpg";
 import archMobileShot from "./shots/architecture-mobile.jpg";
+import presentShot from "./shots/present.jpg";
+import presentMobileShot from "./shots/present-mobile.jpg";
 import "./lab.css";
 
-/** Stand-ins for the two pages: screenshots, so a replay costs nothing. */
+/** Stand-ins for the pages: screenshots, so a replay costs nothing. */
 const SHOTS = {
   "/": { wide: homeShot.src, narrow: homeMobileShot.src },
   "/architecture": { wide: archShot.src, narrow: archMobileShot.src },
+  "/present": { wide: presentShot.src, narrow: presentMobileShot.src },
 };
 const HOME = STATIONS.find((s) => s.path === "/");
 const other = (station) => STATIONS.find((s) => s.path !== station.path);

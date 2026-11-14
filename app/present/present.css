@@ -1,0 +1,380 @@
+/* /present: one screen on desktop. A list of names on the left, one large preview on the right, both
+   between the header and the time axis. Phones get a single scrolling column. */
+
+.present {
+  --present-bg: #ebe9e4;
+  --present-ink: #181818;
+  --present-muted: #6b6963;
+  --present-line: rgb(24 24 24 / 0.14);
+  --present-edge: rgb(0 0 0 / 0.1);
+  --present-well: #dedbd4;
+  --present-accent: #f97316;
+  --present-raise:
+    0 0 0 1px rgb(0 0 0 / 0.04),
+    0 2px 4px rgb(0 0 0 / 0.06),
+    0 18px 40px -14px rgb(0 0 0 / 0.24);
+  --present-display: var(--font-archivo), "Arial Narrow", system-ui, sans-serif;
+  /* The axis's glide: things already on screen moving to a new place. */
+  --present-move: 560ms cubic-bezier(0.65, 0, 0.35, 1);
+  --gutter: clamp(16px, 4vw, 48px);
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: var(--present-bg);
+  color: var(--present-ink);
+  font-synthesis: none;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.present a {
+  touch-action: manipulation;
+}
+
+.present-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ---------- Header (the same bar as /architecture) ---------- */
+
+.present-top {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  padding: 20px var(--gutter);
+}
+
+.present-crumbs {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+}
+
+.present-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  margin-left: -4px;
+  padding-right: 4px;
+  color: var(--present-muted);
+  text-decoration: none;
+  transition: color 150ms ease;
+}
+
+.present-back:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.present-sep {
+  color: var(--present-line);
+}
+
+.present-heading {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+/* ---------- Stage: everything sizes itself to it (cqw / cqh) ---------- */
+
+.present-stage {
+  position: absolute;
+  top: 84px;
+  left: var(--gutter);
+  right: var(--gutter);
+  /* Clear of the time axis along the bottom of the screen. */
+  bottom: calc(var(--time-axis-h, 76px) + 20px);
+  container-type: size;
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: clamp(24px, 4.5cqw, 80px);
+}
+
+/* ---------- The list ---------- */
+
+.present-index {
+  position: relative;
+  height: 100%;
+  min-width: 0;
+}
+
+.present-list {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-rows: repeat(5, minmax(0, 1fr));
+  border-top: 1px solid var(--present-line);
+}
+
+.present-row {
+  min-height: 0;
+  border-bottom: 1px solid var(--present-line);
+}
+
+.present-link {
+  height: 100%;
+  display: grid;
+  grid-template-columns: 2.5ch minmax(0, 1fr);
+  align-content: center;
+  column-gap: 14px;
+  row-gap: 8px;
+  padding-left: 18px;
+  color: var(--present-muted);
+  text-decoration: none;
+  transition: color 150ms ease;
+}
+
+.present-row[data-active] .present-link {
+  color: var(--present-ink);
+}
+
+.present-link:focus-visible {
+  outline: 2px solid var(--present-ink);
+  outline-offset: -2px;
+  border-radius: 2px;
+}
+
+.present-num {
+  align-self: baseline;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+
+.present-name {
+  align-self: baseline;
+  min-width: 0;
+  padding-block: 0.04em;
+  font-family: var(--present-display);
+  font-size: min(6.4cqh, 3.3cqw);
+  font-weight: 620;
+  font-stretch: 78%;
+  line-height: 1;
+  letter-spacing: -0.015em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.present-meta {
+  grid-column: 2;
+  font-size: 13px;
+  color: var(--present-muted);
+}
+
+/* The axis's needle, small: it marks the site that is up and glides with the preview. */
+.present-needle {
+  position: absolute;
+  top: 1px;
+  left: 0;
+  width: 2px;
+  height: calc((100% - 1px) / 5);
+  padding-block: clamp(14px, 3.4cqh, 30px);
+  background: var(--present-accent);
+  background-clip: content-box;
+  transform: translateY(calc(var(--present-active) * 100%));
+  transition: transform var(--present-move);
+  will-change: transform;
+  pointer-events: none;
+}
+
+.present-thumb {
+  display: none;
+}
+
+/* ---------- The preview ---------- */
+
+.present-preview {
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 16px;
+}
+
+.present-frame,
+.present-caption {
+  width: 100%;
+  /* As large as the column allows, without the caption leaving the stage. */
+  max-width: calc((100cqh - 76px) * 1.6);
+}
+
+.present-frame {
+  position: relative;
+  display: block;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--present-well);
+  box-shadow: var(--present-raise);
+  isolation: isolate;
+}
+
+.present-reel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  transform: translateY(calc(var(--present-active) * -100%));
+  transition: transform var(--present-move);
+  will-change: transform;
+}
+
+.present-shot,
+.present-thumb {
+  width: 100%;
+  object-fit: cover;
+  outline: 1px solid var(--present-edge);
+  outline-offset: -1px;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.present-shot {
+  display: block;
+  flex: 0 0 100%;
+  min-height: 0;
+  height: 100%;
+}
+
+.present-caption {
+  height: 60px;
+  overflow: hidden;
+}
+
+.present-cap {
+  flex: 0 0 100%;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 24px;
+}
+
+.present-line {
+  max-width: 52ch;
+  font-size: 15px;
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+
+.present-domain {
+  padding-top: 2px;
+  font-size: 13px;
+  color: var(--present-muted);
+  white-space: nowrap;
+}
+
+.present-arrow {
+  display: inline-block;
+  transition: transform 150ms ease-out;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .present-back:hover {
+    color: var(--present-ink);
+  }
+
+  .present-frame:hover + .present-caption .present-arrow {
+    transform: translate(2px, -2px);
+  }
+}
+
+/* Keyboard focus moves without motion; so does a visitor who asked for less. */
+.present[data-instant] .present-reel,
+.present[data-instant] .present-needle {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .present-reel,
+  .present-needle,
+  .present-arrow {
+    transition: none;
+  }
+}
+
+.present-fade {
+  display: none;
+}
+
+/* ---------- Phones: one column that scrolls; every row carries its own picture ---------- */
+
+@media (max-width: 767px) {
+  .present {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .present-top {
+    position: static;
+    padding-block: 12px;
+  }
+
+  .present-stage {
+    position: static;
+    display: block;
+    container-type: inline-size;
+    padding: 4px var(--gutter) calc(var(--time-axis-h, 68px) + 32px);
+  }
+
+  .present-index {
+    height: auto;
+  }
+
+  .present-needle,
+  .present-preview {
+    display: none;
+  }
+
+  .present-list {
+    display: block;
+    height: auto;
+  }
+
+  .present-link {
+    padding: 22px 0;
+    color: var(--present-ink);
+  }
+
+  .present-name {
+    font-size: 34px;
+    white-space: normal;
+  }
+
+  .present-thumb {
+    display: block;
+    grid-column: 1 / -1;
+    height: auto;
+    margin-top: 12px;
+    aspect-ratio: 16 / 10;
+    border-radius: 8px;
+  }
+
+  .present-fade {
+    display: block;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 3;
+    height: calc(var(--time-axis-h, 68px) + 28px);
+    background: linear-gradient(to bottom, rgb(235 233 228 / 0), var(--present-bg) 55%);
+    pointer-events: none;
+  }
+}

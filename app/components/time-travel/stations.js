@@ -21,9 +21,17 @@ export const STATIONS = [
     tone: "ink",
     ready: "signal",
   },
+  {
+    year: 2026,
+    path: "/present",
+    title: "Building websites",
+    short: "Building websites",
+    tone: "paper",
+    ready: "image",
+  },
 ];
 
-/** The two pages are each other's inverse: the room is ink, the albums are paper. */
+/** The room is ink; the albums and the present are paper. */
 export const TONES = { ink: "#181818", paper: "#ebe9e4" };
 export const ACCENT = "#f97316";
 
@@ -31,7 +39,12 @@ export const ACCENT = "#f97316";
 export const FIRST_YEAR = 2010;
 export const LAST_YEAR = 2030;
 
-export const SPAN = Math.max(...STATIONS.map((s) => s.year)) - Math.min(...STATIONS.map((s) => s.year));
+/**
+ * The widest gap between two neighboring eras. The axis scales to it, so the eras either side of the
+ * current one are always on screen; eras further away run off past the axis's faded ends.
+ */
+const YEARS = STATIONS.map((s) => s.year).sort((a, b) => a - b);
+export const SPAN = Math.max(...YEARS.slice(1).map((year, i) => year - YEARS[i]));
 
 export const cleanPath = (path) => (path || "/").replace(/\/+$/, "") || "/";
 
