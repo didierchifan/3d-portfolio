@@ -394,8 +394,49 @@
   cursor: default;
 }
 
+/* Ordering a print: under the page controls, or in the bottom-right corner where there is room beside them. */
+
+.arch-order {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  /* The arrow side 2px tighter than the text side, so the label reads as centered. */
+  padding: 0 16px 0 18px;
+  border: 1px solid var(--arch-line);
+  border-radius: 999px;
+  font-size: 14px;
+  white-space: nowrap;
+  color: var(--arch-ink);
+  text-decoration: none;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, transform 150ms ease-out;
+}
+
+.arch-order__icon {
+  flex: none;
+  color: var(--arch-muted);
+  transition: color 150ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .arch-order:hover {
+    background: var(--arch-ink);
+    border-color: var(--arch-ink);
+    color: var(--arch-bg);
+  }
+
+  .arch-order:hover .arch-order__icon {
+    color: inherit;
+  }
+}
+
+.arch-order:active {
+  transform: scale(0.96);
+}
+
 .arch-back:focus-visible,
 .arch-button:focus-visible,
+.arch-order:focus-visible,
 .arch-tab:focus-visible {
   outline: 2px solid var(--arch-accent);
   outline-offset: 3px;
@@ -508,8 +549,37 @@
 
   .arch-back,
   .arch-tab,
-  .arch-button {
+  .arch-button,
+  .arch-order,
+  .arch-order__icon {
     transition: none;
+  }
+}
+
+/* Narrow screens stack the order link under the page controls: the bottom reserve grows to hold both,
+   which only shrinks a book that is short of height (a narrow desktop window; phones are short of width). */
+@media (max-width: 919px) {
+  .arch {
+    --reserve: 144px;
+  }
+}
+
+/* Wide screens, and phones held sideways, set it in the corner, the controls staying centered under the book.
+   From 920px it clears even the widened next button on a back cover. */
+@media (min-width: 920px), (orientation: landscape) and (max-height: 540px) {
+  .arch-bottom {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+  }
+
+  .arch-controls {
+    grid-column: 2;
+  }
+
+  .arch-order {
+    grid-column: 3;
+    justify-self: end;
   }
 }
 
@@ -576,6 +646,14 @@
   }
 
   .arch-status {
+    font-size: 13px;
+  }
+
+  /* As compact as the tabs, so it clears the corner of the book above it. */
+  .arch-order {
+    gap: 6px;
+    height: 36px;
+    padding: 0 12px 0 14px;
     font-size: 13px;
   }
 }

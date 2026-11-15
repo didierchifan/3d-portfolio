@@ -10,7 +10,7 @@ import ChairNav from "../navigation-icons/chair.svg";
 import SofaNav from "../navigation-icons/sofa.svg";
 
 import { useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
 
 // Intro walkthrough: once the room has settled, each button lights up in turn
@@ -19,11 +19,29 @@ const INTRO_DELAY_MS = 2000;
 const INTRO_STEP_MS = 1000; // long enough to read one tooltip
 const INTRO_STEPS = 10; // 9 sidebar buttons + the CV button
 
+// The walkthrough opens a visit: it plays once per page load, and only when the
+// site was opened on this page. Arriving later by time travel or the back button
+// skips it. Module state survives client-side navigation and resets on a reload.
+let introClaimed = false;
+
+function claimIntro(pathname) {
+  if (introClaimed) return false;
+  introClaimed = true;
+  const landing = performance.getEntriesByType("navigation")[0];
+  return !landing || new URL(landing.name).pathname === pathname;
+}
+
 export default function Navigation() {
   const [introIndex, setIntroIndex] = useState(null);
   const introTimer = useRef(null);
+  const pathname = usePathname();
+  // claimed once per mount, so StrictMode's dev re-run of the effect keeps it
+  const playsIntro = useRef(null);
 
   useEffect(() => {
+    if (playsIntro.current === null) playsIntro.current = claimIntro(pathname);
+    if (!playsIntro.current) return;
+
     let step = 0;
     const advance = () => {
       if (step === INTRO_STEPS) {
@@ -37,7 +55,7 @@ export default function Navigation() {
     introTimer.current = setTimeout(advance, INTRO_DELAY_MS);
 
     return () => clearTimeout(introTimer.current);
-  }, []);
+  }, [pathname]);
 
   // the visitor takes over: hovering the nav ends the walkthrough,
   // so two tooltips are never open at once

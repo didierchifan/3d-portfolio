@@ -13,12 +13,23 @@ import archShot from "./shots/architecture.jpg";
 import archMobileShot from "./shots/architecture-mobile.jpg";
 import presentShot from "./shots/present.jpg";
 import presentMobileShot from "./shots/present-mobile.jpg";
+import teachingShot from "./shots/teaching.jpg";
+import teachingMobileShot from "./shots/teaching-mobile.jpg";
+import pingpongShot from "./shots/pingpong.jpg";
+import pingpongMobileShot from "./shots/pingpong-mobile.jpg";
+import soonShot from "./shots/soon.jpg";
+import soonMobileShot from "./shots/soon-mobile.jpg";
 import "./lab.css";
 
-/** Stand-ins for the pages: screenshots, so a replay costs nothing. */
+/** Stand-ins for the pages: screenshots, so a replay costs nothing. The pages still to come share one. */
+const SOON = { wide: soonShot.src, narrow: soonMobileShot.src };
 const SHOTS = {
   "/": { wide: homeShot.src, narrow: homeMobileShot.src },
   "/architecture": { wide: archShot.src, narrow: archMobileShot.src },
+  "/teaching": { wide: teachingShot.src, narrow: teachingMobileShot.src },
+  "/pingpong": { wide: pingpongShot.src, narrow: pingpongMobileShot.src },
+  "/punctoranj": SOON,
+  "/dj": SOON,
   "/present": { wide: presentShot.src, narrow: presentMobileShot.src },
 };
 const HOME = STATIONS.find((s) => s.path === "/");

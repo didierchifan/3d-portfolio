@@ -1,0 +1,10 @@
+{
+  "permissions": {
+    "allow": [
+      "WebFetch(domain:tympanus.net)",
+      "Bash(gh search *)",
+      "Bash(gh api *)",
+      "Bash(lsof -nP -iTCP:3000 -sTCP:LISTEN)"
+    ]
+  }
+}

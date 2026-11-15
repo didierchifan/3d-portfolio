@@ -2,11 +2,17 @@
    era to the next. The axis blends with whatever is under it (difference), so it reads on the ink room,
    on the paper albums and on every cover in between without ever changing color. */
 
-/* The axis's band, the margin under it, and the total height pages keep clear of. */
+/* The axis's band, the margin under it, and the total height pages keep clear of. The band holds, from
+   the bottom: the years, the ruler, the year eras' titles, and (when an era spans years) a lane for
+   the ranges' dimension lines. */
 :root:has(.tt-axis) {
   --time-axis-band: 52px;
   --time-axis-gap: 24px;
   --time-axis-h: calc(var(--time-axis-band) + var(--time-axis-gap) + env(safe-area-inset-bottom, 0px));
+}
+
+:root:has(.tt-axis[data-ranges]) {
+  --time-axis-band: 66px;
 }
 
 @media (max-width: 768px) {
@@ -168,9 +174,10 @@
   outline: none;
 }
 
-/* The title sits above the base line: the current era and the past read from the needle rightwards,
-   the future reads leftwards into it. Switching sides is a move on screen (in-out, 300ms); the dimming
-   on hover is a color change (150ms). */
+/* The title sits above the base line. The current era's reads rightwards from the needle; the others
+   read toward it (the past rightwards, the future leftwards), unless that would run into a nearer title:
+   then they read away from it (data-dir="out"), or are left out (data-dir="none"). titles.js decides.
+   Switching sides is a move on screen (in-out, 300ms); the dimming on hover is a color change (150ms). */
 .tt-station__title {
   position: absolute;
   bottom: 28px;
@@ -188,8 +195,17 @@
     opacity 150ms ease;
 }
 
-.tt-station[data-side="future"] .tt-station__title {
+.tt-station[data-side="future"] .tt-station__title,
+.tt-station[data-side="past"][data-dir="out"] .tt-station__title {
   transform: translateX(calc(-100% - 10px));
+}
+
+.tt-station[data-side="future"][data-dir="out"] .tt-station__title {
+  transform: translateX(10px);
+}
+
+.tt-station[data-dir="none"] .tt-station__title {
+  visibility: hidden;
 }
 
 .tt-station[data-side="now"] .tt-station__title {
@@ -229,6 +245,14 @@
 
   .tt-station[data-side="now"] .tt-station__short {
     display: none;
+  }
+
+  .tt-station[data-side="now"][data-tight] .tt-station__full {
+    display: none;
+  }
+
+  .tt-station[data-side="now"][data-tight] .tt-station__short {
+    display: inline;
   }
 }
 
@@ -277,10 +301,17 @@
   }
 }
 
-.tt-station__link:focus-visible .tt-station__title {
+.tt-station__link:focus-visible .tt-station__title,
+.tt-station__link:focus-visible .tt-measure__text {
   opacity: 1;
   outline: 1px solid currentColor;
   outline-offset: 2px;
+  border-radius: 2px;
+}
+
+/* A station whose title is left out shows its focus on its year. */
+.tt-station[data-dir="none"] .tt-station__link:focus-visible .tt-station__year {
+  outline: 1px solid currentColor;
   border-radius: 2px;
 }
 
@@ -310,14 +341,185 @@
   pointer-events: none;
 }
 
+/* ---------- Ranges: an era that spans years ---------- */
+
+/* A range is dimensioned, in its own lane above the year eras' titles: the dimension line from its first
+   year to its last, running a little past a short extension line and a 45° tick at each end, with the
+   era's name written into a break in the line. Year eras inside the range keep their dots, years and
+   titles in the lane below. In the nav it blends like everything else; the current range's line is
+   drawn again in orange on the overlay, a copy of the ruler above the blend, and the needle steps aside. */
+.tt-measure {
+  position: absolute;
+  bottom: 52px;
+  height: 13px;
+  display: flex;
+  align-items: center;
+  pointer-events: none;
+}
+
+.tt-measure i {
+  background: currentColor;
+}
+
+.tt-measure[data-overlay] i {
+  background: #f97316;
+}
+
+.tt-measure__ext,
+.tt-measure__tick {
+  position: absolute;
+}
+
+.tt-measure__ext {
+  left: -0.5px;
+  bottom: 0;
+  width: 1px;
+  height: 11px;
+}
+
+.tt-measure__ext--end {
+  left: auto;
+  right: -0.5px;
+}
+
+/* The line, either side of the name. It runs a little past its extension lines, as drawn by hand. */
+.tt-measure__line {
+  flex: 1;
+  height: 1px;
+  margin-left: -5px;
+}
+
+.tt-measure__line--end {
+  margin-left: 0;
+  margin-right: -5px;
+}
+
+.tt-measure__tick {
+  left: -0.75px;
+  bottom: 1.5px;
+  width: 1.5px;
+  height: 10px;
+  transform: rotate(45deg);
+}
+
+.tt-measure__tick--end {
+  left: auto;
+  right: -0.75px;
+}
+
+.tt-measure__text {
+  display: flex;
+  gap: 3px;
+  padding: 0 6px;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: -0.005em;
+  opacity: 0.55;
+  pointer-events: auto;
+  transition: opacity 150ms ease;
+}
+
+.tt-measure__arrow {
+  display: inline-block;
+  transition: transform 150ms ease-out;
+}
+
+/* The current range's full name where there is room for it; a short one everywhere else. */
+.tt-measure__full {
+  display: none;
+}
+
+@media (min-width: 1200px) {
+  .tt-measure[data-now][data-full] .tt-measure__full {
+    display: inline;
+  }
+
+  .tt-measure[data-now][data-full] .tt-measure__short {
+    display: none;
+  }
+}
+
+/* The current range: the nav keeps its name and gives its line to the overlay, which keeps the line
+   and holds the name's place unseen. */
+.tt-measure[data-now] .tt-measure__text {
+  opacity: 1;
+}
+
+.tt-measure[data-now]:not([data-overlay]) i,
+.tt-measure[data-overlay] .tt-measure__text {
+  visibility: hidden;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .tt-station__link:hover .tt-measure__text {
+    opacity: 1;
+  }
+
+  .tt-station[data-side="past"] .tt-station__link:hover .tt-measure__arrow {
+    transform: translateX(-3px);
+  }
+
+  .tt-station[data-side="future"] .tt-station__link:hover .tt-measure__arrow {
+    transform: translateX(3px);
+  }
+}
+
+.tt-axis-overlay {
+  --tt-width: min(calc(100vw - 64px), 1080px);
+  --tt-ppy: min(120px, calc((var(--tt-width) / 2 - 80px) / var(--tt-span)));
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 61;
+  width: var(--tt-width);
+  height: var(--time-axis-h);
+  margin-inline: auto;
+  pointer-events: none;
+  overflow: clip;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 8%, #000 92%, transparent);
+  mask-image: linear-gradient(to right, transparent, #000 8%, #000 92%, transparent);
+}
+
+/* The moment a range page points at, riding the dimension line. */
+.tt-axis-mark {
+  position: absolute;
+  bottom: 56px;
+  width: 5px;
+  height: 5px;
+  margin-left: -2.5px;
+  border-radius: 50%;
+  background: #f97316;
+}
+
+.tt-axis-mark[hidden] {
+  display: none;
+}
+
+.tt-axis-needle {
+  transition: opacity 150ms ease;
+}
+
+.tt-axis-needle[data-aside] {
+  opacity: 0;
+}
+
 @media (max-width: 768px) {
-  .tt-axis {
+  .tt-axis,
+  .tt-axis-overlay {
     --tt-width: calc(100vw - 16px);
     --tt-ppy: calc((var(--tt-width) / 2 - 40px) / var(--tt-span));
   }
 
-  .tt-station__title {
+  .tt-station__title,
+  .tt-measure__text {
     font-size: 12px;
+  }
+
+  /* A range's years carry the arrow here; its name stays narrow, clear of a needle inside the range. */
+  .tt-measure__arrow {
+    display: none;
   }
 
   /* Phones: only the current era is named; the other is its year and an arrow. */
@@ -338,12 +540,20 @@
     gap: 3px;
     padding: 8px 8px 3px;
   }
+
+  .tt-station:not([data-side="now"]) .tt-station__link:focus-visible .tt-station__year {
+    outline: 1px solid currentColor;
+    border-radius: 2px;
+  }
 }
 
 /* Reduced motion: nothing moves or fades; states simply change. */
 @media (prefers-reduced-motion: reduce) {
   .tt-station__title,
-  .tt-station__arrow {
+  .tt-station__arrow,
+  .tt-measure__text,
+  .tt-measure__arrow,
+  .tt-axis-needle {
     transition: none;
   }
 }

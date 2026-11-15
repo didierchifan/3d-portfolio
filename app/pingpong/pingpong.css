@@ -1,0 +1,482 @@
+/* /pingpong: one screen. The table fills it; the header and the dock sit over it, clear of the time axis.
+   The scene frames the table inside .pp-stage, the part of the screen the interface leaves free. */
+
+.pp {
+  --pp-bg: #ebe9e4;
+  --pp-ink: #181818;
+  --pp-muted: #6b6963;
+  --pp-line: rgb(24 24 24 / 0.14);
+  --pp-raised: #f5f4f0;
+  --pp-accent: #f97316;
+  --gutter: clamp(16px, 4vw, 48px);
+  --pp-dock-h: 92px;
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: var(--pp-bg);
+  color: var(--pp-ink);
+  font-synthesis: none;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.pp a,
+.pp button {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.pp-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ---------- Scene ---------- */
+
+.pp-canvas {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+  cursor: grab;
+}
+
+.pp-canvas:active {
+  cursor: grabbing;
+}
+
+.pp-stage {
+  position: absolute;
+  top: 112px;
+  left: var(--gutter);
+  right: var(--gutter);
+  bottom: calc(var(--time-axis-h, 76px) + var(--pp-dock-h) + 8px);
+  pointer-events: none;
+}
+
+/* The paper comes back under the dock and the axis, so both always read. */
+.pp-fade {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: calc(var(--time-axis-h, 76px) + var(--pp-dock-h) + 24px);
+  background: linear-gradient(to bottom, rgb(235 233 228 / 0), rgb(235 233 228 / 0.86) 45%, var(--pp-bg) 80%);
+  pointer-events: none;
+}
+
+/* ---------- Header ---------- */
+
+.pp-top {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 2;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 20px var(--gutter) 0;
+  pointer-events: none;
+}
+
+.pp-top > * {
+  pointer-events: auto;
+}
+
+.pp-crumbs {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+}
+
+.pp-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  margin-left: -4px;
+  padding-right: 4px;
+  color: var(--pp-muted);
+  text-decoration: none;
+  transition: color 150ms ease;
+}
+
+.pp-sep {
+  color: var(--pp-line);
+}
+
+.pp-heading {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.pp-meta {
+  max-width: 46ch;
+  margin: 2px 0 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--pp-muted);
+  text-wrap: pretty;
+}
+
+.pp-link {
+  color: var(--pp-ink);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+/* ---------- Controls ---------- */
+
+.pp-variants,
+.pp-views {
+  display: flex;
+  gap: 4px;
+  padding: 3px;
+  border: 1px solid var(--pp-line);
+  border-radius: 10px;
+  background: rgb(235 233 228 / 0.7);
+}
+
+.pp-variant {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 6px 12px 6px 8px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--pp-muted);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color 150ms ease,
+    color 150ms ease;
+}
+
+.pp-variant[aria-pressed="true"] {
+  background: var(--pp-raised);
+  color: var(--pp-ink);
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 0.06),
+    0 1px 2px rgb(0 0 0 / 0.06);
+}
+
+.pp-swatch {
+  flex: none;
+  width: 26px;
+  height: 26px;
+}
+
+.pp-variant__text {
+  display: grid;
+  gap: 1px;
+}
+
+.pp-variant__name {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.pp-variant__caption {
+  font-size: 11px;
+  color: var(--pp-muted);
+}
+
+.pp-dock {
+  position: absolute;
+  left: var(--gutter);
+  right: var(--gutter);
+  bottom: calc(var(--time-axis-h, 76px) + 8px);
+  z-index: 2;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  pointer-events: none;
+}
+
+.pp-dock > * {
+  pointer-events: auto;
+}
+
+.pp-now {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 0 0 8px 2px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.pp-hits {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--pp-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.pp-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pp-modes {
+  display: flex;
+  gap: 4px;
+}
+
+.pp-mode {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  cursor: pointer;
+  opacity: 0.6;
+  transition:
+    opacity 150ms ease,
+    background-color 150ms ease,
+    border-color 150ms ease;
+}
+
+.pp-mode[aria-pressed="true"] {
+  opacity: 1;
+  border-color: var(--pp-line);
+  background: var(--pp-raised);
+}
+
+.pp-glyph {
+  width: 42px;
+  height: 42px;
+}
+
+.pp-glyph polygon,
+.pp-glyph circle,
+.pp-swatch polygon {
+  transition: fill 400ms ease;
+}
+
+/* How far the tour is through this way to play. The scene drives it. */
+.pp-mode__progress {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: -6px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--pp-accent);
+  transform: scaleX(0);
+  transform-origin: left;
+  visibility: hidden;
+}
+
+.pp-mode__progress[data-on] {
+  visibility: visible;
+}
+
+.pp-tools,
+.pp-buttons {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pp-hint {
+  margin-right: 4px;
+  font-size: 12px;
+  color: var(--pp-muted);
+}
+
+.pp-tool {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--pp-line);
+  border-radius: 8px;
+  background: rgb(235 233 228 / 0.7);
+  color: var(--pp-muted);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  transition:
+    background-color 150ms ease,
+    color 150ms ease;
+}
+
+.pp-views .pp-tool {
+  min-height: 36px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+}
+
+.pp-tool[aria-pressed="true"] {
+  background: var(--pp-raised);
+  color: var(--pp-ink);
+}
+
+.pp-views .pp-tool[aria-pressed="true"] {
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 0.06),
+    0 1px 2px rgb(0 0 0 / 0.06);
+}
+
+.pp-icon {
+  padding: 0;
+  color: var(--pp-ink);
+}
+
+.pp-back:focus-visible,
+.pp-link:focus-visible,
+.pp-variant:focus-visible,
+.pp-mode:focus-visible,
+.pp-tool:focus-visible {
+  outline: 2px solid var(--pp-ink);
+  outline-offset: 2px;
+}
+
+.pp-back:focus-visible,
+.pp-link:focus-visible {
+  border-radius: 4px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .pp-back:hover,
+  .pp-variant:hover,
+  .pp-tool:hover {
+    color: var(--pp-ink);
+  }
+
+  .pp-mode:hover {
+    opacity: 1;
+  }
+
+  .pp-link:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+
+@media (hover: none) {
+  .pp-hint {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pp-glyph polygon,
+  .pp-glyph circle,
+  .pp-swatch polygon,
+  .pp-mode,
+  .pp-variant,
+  .pp-tool {
+    transition: none;
+  }
+}
+
+/* ---------- Narrower screens: the dock stacks, the tools above the ways to play ---------- */
+
+@media (max-width: 1100px) {
+  .pp {
+    --pp-dock-h: 148px;
+  }
+
+  .pp-dock {
+    flex-direction: column-reverse;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .pp-tools {
+    justify-content: flex-end;
+  }
+}
+
+@media (max-width: 767px) {
+  .pp {
+    --pp-dock-h: 144px;
+  }
+
+  .pp-top {
+    flex-direction: column;
+    gap: 6px;
+    padding-top: 8px;
+  }
+
+  .pp-meta__line {
+    display: none;
+  }
+
+  .pp-meta {
+    margin: -6px 0 0;
+  }
+
+  .pp-variants {
+    align-self: stretch;
+  }
+
+  .pp-variant {
+    flex: 1;
+    min-height: 40px;
+  }
+
+  .pp-variant__caption {
+    display: none;
+  }
+
+  .pp-stage {
+    top: 132px;
+  }
+
+  .pp-dock {
+    gap: 8px;
+  }
+
+  .pp-tools {
+    justify-content: space-between;
+  }
+
+  .pp-hint {
+    display: none;
+  }
+
+  .pp-now {
+    margin-bottom: 6px;
+  }
+
+  .pp-row {
+    justify-content: space-between;
+  }
+
+  .pp-modes {
+    gap: 2px;
+  }
+
+  .pp-mode {
+    width: 42px;
+    height: 44px;
+  }
+
+  .pp-glyph {
+    width: 38px;
+    height: 38px;
+  }
+}

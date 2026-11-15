@@ -1,0 +1,303 @@
+/* /teaching: one screen. The wall of student projects fills the space between the header and the time
+   axis; the project that is up comes forward as a drawing's title block. Ink, like the room. */
+
+.teach {
+  --teach-bg: #181818;
+  --teach-ink: #ebe9e4;
+  --teach-muted: #9a978f;
+  --teach-line: rgb(235 233 228 / 0.14);
+  --teach-line-strong: rgb(235 233 228 / 0.5);
+  --teach-well: #232221;
+  --teach-card: #262524;
+  --teach-accent: #f97316;
+  --teach-display: var(--font-archivo), "Arial Narrow", system-ui, sans-serif;
+  --teach-raise:
+    0 0 0 1px rgb(0 0 0 / 0.2),
+    0 2px 4px rgb(0 0 0 / 0.2),
+    0 22px 48px -16px rgb(0 0 0 / 0.6);
+  --gutter: clamp(16px, 4vw, 48px);
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: var(--teach-bg);
+  color: var(--teach-ink);
+  font-synthesis: none;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.teach a {
+  touch-action: manipulation;
+}
+
+.teach-num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Header (the bar /present and /architecture share) ---------- */
+
+.teach-top {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 20px var(--gutter);
+}
+
+.teach-crumbs {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+}
+
+.teach-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  margin-left: -4px;
+  padding-right: 4px;
+  color: var(--teach-muted);
+  text-decoration: none;
+  transition: color 150ms ease;
+}
+
+.teach-sep {
+  color: var(--teach-line-strong);
+}
+
+.teach-heading {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.teach-meta {
+  min-width: 0;
+  margin: 0;
+  font-size: 13px;
+  color: var(--teach-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.teach-meta__count {
+  color: var(--teach-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.teach-ig {
+  color: inherit;
+  text-decoration: none;
+  transition: color 150ms ease;
+}
+
+.teach-back:focus-visible,
+.teach-ig:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .teach-back:hover,
+  .teach-ig:hover {
+    color: var(--teach-ink);
+  }
+}
+
+/* ---------- Stage: the wall sizes itself to it ---------- */
+
+.teach-stage {
+  position: absolute;
+  top: 84px;
+  left: var(--gutter);
+  right: var(--gutter);
+  /* Clear of the time axis along the bottom of the screen. */
+  bottom: calc(var(--time-axis-h, 76px) + 20px);
+}
+
+/* ---------- The wall ---------- */
+
+.teach-wall {
+  position: absolute;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(var(--cols), var(--tile));
+  grid-auto-rows: var(--tile);
+  gap: var(--gap);
+}
+
+.teach-tile {
+  position: relative;
+  display: block;
+  width: var(--tile);
+  height: var(--tile);
+  overflow: hidden;
+  background: var(--teach-well);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.teach-tile img,
+.teach-card__shot img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+/* The project that is up wears the needle's orange; keyboard focus is a neutral ring. */
+.teach-tile[data-active] {
+  z-index: 1;
+  outline: 2px solid var(--teach-accent);
+  outline-offset: 1px;
+}
+
+.teach-tile:focus-visible {
+  outline: 2px solid var(--teach-ink);
+  outline-offset: 2px;
+}
+
+/* The line between two academic years, in the joints. */
+.teach-joints {
+  position: absolute;
+  overflow: visible;
+  pointer-events: none;
+  color: var(--teach-ink);
+}
+
+.teach-joints path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: var(--joint, 2px);
+  stroke-linecap: square;
+  stroke-dasharray: 1;
+}
+
+/* ---------- The title block ---------- */
+
+.teach-card {
+  position: absolute;
+  z-index: 5;
+  background: var(--teach-card);
+  border: 1px solid var(--teach-line-strong);
+  box-shadow: var(--teach-raise);
+  pointer-events: none;
+  animation: teach-appear 140ms ease-out;
+}
+
+@keyframes teach-appear {
+  from {
+    opacity: 0;
+  }
+}
+
+/* The tile crops to a square; the title block shows the whole picture, portrait posts included. */
+.teach-card__shot img {
+  object-fit: contain;
+}
+
+.teach-card__shot {
+  position: relative;
+  background: var(--teach-well);
+  border-bottom: 1px solid var(--teach-line-strong);
+}
+
+.teach-fields {
+  margin: 0;
+}
+
+/* Every cell as a title block draws it: a small label in its top corner, the value under it. */
+.teach-field {
+  display: grid;
+  gap: 3px;
+  padding: 6px 10px 8px;
+  border-top: 1px solid var(--teach-line);
+}
+
+.teach-field:first-child {
+  border-top: 0;
+}
+
+.teach-field--pair {
+  grid-template-columns: 1fr 1fr;
+  gap: 0;
+  padding: 0;
+}
+
+.teach-field--pair > div {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  padding: 6px 10px 8px;
+}
+
+.teach-field--pair > div + div {
+  border-left: 1px solid var(--teach-line);
+}
+
+.teach-field dt {
+  font-size: 9.5px;
+  line-height: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--teach-muted);
+}
+
+.teach-field dd {
+  min-width: 0;
+  margin: 0;
+  font-size: 13px;
+  line-height: 16px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.teach-field--title dd {
+  font-family: var(--teach-display);
+  font-weight: 620;
+  font-stretch: 78%;
+  font-size: 20px;
+  line-height: 22px;
+  letter-spacing: -0.01em;
+}
+
+/* Reduced motion: nothing moves or fades. (The wall's entrance is skipped in script.) */
+@media (prefers-reduced-motion: reduce) {
+  .teach-card {
+    animation: none;
+  }
+
+  .teach-back,
+  .teach-ig {
+    transition: none;
+  }
+}
+
+/* ---------- Phones: the wall still fits one screen, its tiles smaller ---------- */
+
+@media (max-width: 767px) {
+  .teach-top {
+    padding-block: 12px;
+  }
+
+  .teach-meta {
+    display: none;
+  }
+
+  .teach-stage {
+    top: 68px;
+  }
+}

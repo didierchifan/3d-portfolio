@@ -2,13 +2,15 @@
 
 import { forwardRef } from "react";
 import { reelGeometry } from "./config";
+import { startOf } from "./stations";
 
 /** Under the year: how far the trip went, then the destination's title. */
 function Caption({ to, s, n }) {
+  const span = `${n} ${n === 1 ? "year" : "years"}`;
   return (
     <div className="tt-caption">
       <p className="tt-caption__kicker" data-tt-kicker>
-        {s > 0 ? `← ${n} years back` : `${n} years forward →`}
+        {s > 0 ? `← ${span} back` : `${span} forward →`}
       </p>
       <p className="tt-caption__title" data-tt-title>
         {to.title}
@@ -18,14 +20,16 @@ function Caption({ to, s, n }) {
 }
 
 /**
- * The year as one cell per digit. With `from`, a digit that changes holds both glyphs stacked in its
- * cell, so the old one can drop out while the new one stretches up in the same place.
+ * The year as one cell per character. With `from`, a character that changes holds both glyphs stacked
+ * in its cell, so the old one can drop out while the new one stretches up in the same place. A range
+ * ("2019–2022") is the same numeral, set smaller so it keeps a year's width on screen.
  */
 function Numeral({ from, to }) {
   const before = String(from ?? to);
   const after = String(to);
+  const scale = Math.min(1, 4.6 / after.length);
   return (
-    <div className="tt-numeral" data-tt-numeral>
+    <div className="tt-numeral" data-tt-numeral style={scale < 1 ? { fontSize: `calc(var(--tt-size) * ${scale.toFixed(3)})` } : undefined}>
       {[...after].map((digit, i) => (
         <span key={i} className="tt-digit" data-tt-digit>
           {from != null && before[i] !== digit ? (
@@ -41,6 +45,9 @@ function Numeral({ from, to }) {
     </div>
   );
 }
+
+/** Whether a year on the reel belongs to the destination: its own year, or any year of its range. */
+const within = (to, year) => (to.range ? year >= to.range[0] && year <= to.range[1] : year === to.year);
 
 /** A giant copy of the time axis. The years slide under the needle; the passing ones are hollow. */
 function Reel({ config, from, to, width, s, n }) {
@@ -59,7 +66,7 @@ function Reel({ config, from, to, width, s, n }) {
           {geo.years.map((year) => (
             <div key={year} className="tt-mark" style={{ left: (year - geo.a) * geo.Y }}>
               <span className="tt-mark__line" />
-              <span className="tt-num" data-tt-num data-hollow={(config.hollowPassing && year !== to.year) || undefined}>
+              <span className="tt-num" data-tt-num data-hollow={(config.hollowPassing && !within(to, year)) || undefined}>
                 {year}
               </span>
             </div>
@@ -89,7 +96,7 @@ function Shutter({ config, to, s, n }) {
       </div>
       <div className="tt-stage">
         <span className="tt-needle" data-tt-needle />
-        <Numeral to={to.year} />
+        <Numeral to={to.label} />
         <Caption to={to} s={s} n={n} />
       </div>
     </>
@@ -100,7 +107,7 @@ function Push({ from, to, s, n }) {
   return (
     <div className="tt-panel" data-tt-panel>
       <span className="tt-needle" data-tt-needle />
-      <Numeral from={from.year} to={to.year} />
+      <Numeral from={from.label} to={to.label} />
       <Caption to={to} s={s} n={n} />
     </div>
   );
@@ -110,7 +117,8 @@ function Push({ from, to, s, n }) {
 const TravelCover = forwardRef(function TravelCover({ trip, config }, ref) {
   const { from, to, width } = trip;
   const s = to.year < from.year ? 1 : -1;
-  const n = Math.abs(to.year - from.year);
+  // Eras are dated from their start: 2018 to 2019–2022 is a year, 2022 back to it three.
+  const n = Math.abs(startOf(to) - startOf(from));
   const tone = config.coverTone === "destination" ? to.tone : config.coverTone;
   const style = { "--tt-type": config.typeSize };
   if (config.mode === "reel") style["--tt-ppy"] = `${reelGeometry(config, from, to, width).Y}px`;

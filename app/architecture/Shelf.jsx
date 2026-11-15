@@ -8,6 +8,10 @@ import { prefersReducedMotion } from "./book/page-turn";
 
 const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
+/** Peecho's checkout for the printed edition. */
+const PRINT_URL =
+  "https://www.peecho.com/configurator/checkout?publicationId=1044272&offeringId=3581823&orderId=3581823-7e000514-f051-47f7-962a-6d19fb2dd6c8";
+
 function Chevron({ flip = false, size = 20 }) {
   return (
     <svg width={size} height={size} viewBox="0 0 20 20" fill="none" aria-hidden="true" style={flip ? { transform: "scaleX(-1)" } : undefined}>
@@ -237,6 +241,14 @@ export default function Shelf({ albums }) {
             <Chevron flip />
           </button>
         </div>
+        {/* A new tab, so the album stays open on the spread it was left on. */}
+        <a className="arch-order" href={PRINT_URL} target="_blank" rel="noopener">
+          Order a fine print copy
+          <span className="arch-sr"> (opens in a new tab)</span>
+          <svg className="arch-order__icon" width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+            <path d="M4.5 9.5 9.5 4.5M5.25 4.5H9.5v4.25" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </a>
       </footer>
     </div>
   );

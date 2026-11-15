@@ -1,25 +1,62 @@
 /**
  * The eras on the time axis. Past on the left, future on the right, like any timeline.
+ * An era is a year, or a `range` of years (none is, today): the axis then draws it as a dimension line
+ * from the first year to the last, above the year eras' titles, and its `year` is the middle of the
+ * range (where the ruler rests and trips aim). Year eras may fall inside a range.
+ * `label` is how the era's time is written: "2018", or "2019–2022".
  * `short` is the label a station wears when it is not the current one.
  * `ready` is how the travel knows the page has arrived: "signal" waits for `signalTravelReady()`
- * (the room's first rendered frame), "image" waits for the page's priority image to decode.
+ * (the room's first rendered frame), "image" waits for the page's priority image to decode, "paint"
+ * waits only for the page's first frames (a page with nothing to load).
  */
-export const STATIONS = [
+const ERAS = [
   {
     year: 2018,
     path: "/architecture",
     title: "Getting my architecture master degree",
-    short: "Architecture master degree",
+    short: "M.Arch.",
     tone: "paper",
     ready: "image",
   },
   {
+    year: 2019,
+    path: "/teaching",
+    title: "Teaching and starting my PhD",
+    short: "Teaching",
+    tone: "ink",
+    ready: "image",
+  },
+  {
+    year: 2020,
+    path: "/pingpong",
+    title: "Designing a ping-pong table for six",
+    short: "PingPong+6",
+    tone: "paper",
+    ready: "signal",
+  },
+  {
+    year: 2021,
+    path: "/punctoranj",
+    title: "PUNCTORANJ",
+    short: "PUNCTORANJ",
+    tone: "ink",
+    ready: "paint",
+  },
+  {
     year: 2022,
     path: "/",
-    title: "Discovering WebGL",
-    short: "Discovering WebGL",
+    title: "A WebGL Story",
+    short: "A WebGL Story",
     tone: "ink",
     ready: "signal",
+  },
+  {
+    year: 2024,
+    path: "/dj",
+    title: "Started DJ-ing",
+    short: "DJ-ing",
+    tone: "ink",
+    ready: "paint",
   },
   {
     year: 2026,
@@ -31,7 +68,16 @@ export const STATIONS = [
   },
 ];
 
-/** The room is ink; the albums and the present are paper. */
+export const STATIONS = ERAS.map((era) =>
+  era.range
+    ? { ...era, year: (era.range[0] + era.range[1]) / 2, label: `${era.range[0]}–${era.range[1]}` }
+    : { ...era, label: String(era.year) },
+);
+
+/** The year an era is dated from: its first. A trip counts the years between two eras' starts. */
+export const startOf = (station) => station.range?.[0] ?? station.year;
+
+/** The room, the teaching wall and the pages still to come are ink; the albums and the present are paper. */
 export const TONES = { ink: "#181818", paper: "#ebe9e4" };
 export const ACCENT = "#f97316";
 

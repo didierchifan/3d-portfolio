@@ -1,0 +1,24 @@
+/* The pages still to come (/punctoranj, /dj): ink, like the room and the teaching wall around them on
+   the axis, with the word in the travel cover's display face. */
+
+.soon {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding-bottom: var(--time-axis-h, 0px);
+  background: #181818;
+  color: #ebe9e4;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.soon__text {
+  margin: 0;
+  font-family: var(--font-archivo), "Arial Narrow", system-ui, sans-serif;
+  font-size: clamp(32px, 6vw, 72px);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}

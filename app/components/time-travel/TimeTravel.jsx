@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import saved from "./travel.config.json";
 import { normalizeConfig } from "./config";
-import { READY_EVENT } from "./ready";
+import { ARRIVE_EVENT, READY_EVENT, TRAVELLING_ATTR } from "./ready";
 import { STATIONS, cleanPath, stationAt } from "./stations";
 import TimeAxis from "./TimeAxis";
 import TravelCover from "./TravelCover";
@@ -166,6 +166,8 @@ export default function TimeTravel({ children }) {
     const timelines = [];
     const [signalled, stopListening] = trip.to.ready === "signal" ? listenOnce(READY_EVENT) : [null, () => {}];
     const arrived = new Promise((resolve) => (arrival.current = { path: trip.to.path, resolve }));
+    // The page that mounts under the cover holds its entrance until the intro (see whenArrived).
+    document.documentElement.setAttribute(TRAVELLING_ATTR, "");
 
     const run = async () => {
       const engine = await loadEngine();
@@ -200,7 +202,7 @@ export default function TimeTravel({ children }) {
       );
       const ready = arrived.then(async () => {
         if (signalled) await signalled;
-        else await priorityImage(page.current);
+        else if (trip.to.ready === "image") await priorityImage(page.current);
         await frames(2);
       });
       out.timeline.play();
@@ -212,6 +214,7 @@ export default function TimeTravel({ children }) {
       const intro = engine.buildIn(trip.config, ctx);
       timelines.push(intro.timeline);
       intro.timeline.timeScale(trip.speed).play();
+      window.dispatchEvent(new Event(ARRIVE_EVENT));
       if (!(await engine.finished(intro.timeline)) || !alive) return;
       end();
       // The room's canvas measured itself while its page was offset: let it measure once more at rest.
@@ -229,6 +232,9 @@ export default function TimeTravel({ children }) {
     return () => {
       alive = false;
       stopListening();
+      document.documentElement.removeAttribute(TRAVELLING_ATTR);
+      // A trip cut short never leaves a page waiting for its intro.
+      window.dispatchEvent(new Event(ARRIVE_EVENT));
       timelines.forEach((tl) => tl.kill());
       revert();
       settle();
