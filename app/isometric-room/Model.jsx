@@ -14,6 +14,10 @@ import { ROOM_OBJECTS } from "./tooltipData";
 import ShadersVideo from "./components/VideoTv";
 import useMediaQuery from "./components/useQuery";
 import { useControls } from "leva";
+import DartsBoard from "./darts/DartsBoard";
+import { frameDartboard, holdCamera, timeAxisHeight } from "./darts/camera";
+import { BOARD } from "./darts/board";
+import { dartsLayout } from "./darts/layout";
 
 const BATALEON_TEXTURE = "/isometric-room/3d-model/bataleon.webp";
 
@@ -89,15 +93,19 @@ export default function Model({ cameraControlsRef, ...props }) {
 
   // HAVE A SIT functionality
 
-  //state: null = standing, "chair" = at the desk, "sofa" = watching the tv
+  //state: null = standing, "chair" = at the desk, "sofa" = watching the tv,
+  //"darts" = at the oche, playing darts (see ./darts)
   const [seat, setSeat] = useState(null);
   const isStanding = seat === null;
 
-  //hovered seat: null | "chair" | "sofa". Seats are only clickable while standing
+  //hovered seat: null | "chair" | "sofa" | "darts". Seats are only clickable while standing
   const [hoveredSeat, setHoveredSeat] = useState(null);
   useCursor(isStanding && hoveredSeat !== null);
   const unhover = (name) => () =>
     setHoveredSeat((current) => (current === name ? null : current));
+  // the tooltip keeps its words while it fades out
+  const seatLabel = useRef("Click to sit");
+  if (hoveredSeat) seatLabel.current = hoveredSeat === "darts" ? "Play darts" : "Click to sit";
 
   // the "Click to sit" tooltip follows the pointer while it's over a seat
   const rootRef = useRef();
@@ -113,16 +121,22 @@ export default function Model({ cameraControlsRef, ...props }) {
   const meshRef = useRef(); // desk
   const tvScreenRef = useRef(); // tv screen
   const sofaRef = useRef(); // sofa
+  const dartboardRef = useRef(); // the dartboard's face, centred on the bull
 
   //handle sit down
   useEffect(() => {
     const controls = cameraControlsRef.current;
     if (!controls) return;
 
+    // a drag at the oche aims a dart, so the camera holds still there
+    holdCamera(controls, seat === "darts");
+
     if (seat === null) {
       controls.reset(true);
       return;
     }
+    // framed by the effect below, which also follows resizes
+    if (seat === "darts") return;
 
     // Move target, angle and zoom together in one transition from wherever the
     // camera is. fitToBox used to snap instantly to the nearest axis first, which
@@ -168,6 +182,35 @@ export default function Model({ cameraControlsRef, ...props }) {
     }
   }, [seat, cameraControlsRef]);
 
+  // at the oche: face the board where the darts HUD's layout keeps it, and keep it
+  // framed when the window resizes
+  const atDarts = seat === "darts";
+  const canvasSize = useThree((state) => state.size);
+  useEffect(() => {
+    const controls = cameraControlsRef.current;
+    if (!atDarts || !controls || !dartboardRef.current) return;
+    const layout = dartsLayout({
+      width: canvasSize.width,
+      height: canvasSize.height,
+      axis: timeAxisHeight(),
+      phone: window.matchMedia("(max-width: 768px)").matches,
+    });
+    frameDartboard(controls, dartboardRef.current, layout.board);
+  }, [atDarts, canvasSize.width, canvasSize.height, cameraControlsRef]);
+
+  // the board's click target unmounts during the game, so its pointer-out never
+  // comes; without this, "Play darts" would still show after leaving
+  useEffect(() => {
+    if (atDarts) setHoveredSeat(null);
+  }, [atDarts]);
+
+  // the darts HUD's Leave button
+  useEffect(() => {
+    const onLeave = () => setSeat((current) => (current === "darts" ? null : current));
+    document.addEventListener("leaveDarts", onLeave);
+    return () => document.removeEventListener("leaveDarts", onLeave);
+  }, []);
+
   // dissolve the sofa corner while seated on the sofa. It fades as the view comes
   // down to eye level, where it would block the tv and the floor is too flat to
   // show its baked shadow, so the shadow never shows without it. Tilting the view
@@ -198,6 +241,7 @@ export default function Model({ cameraControlsRef, ...props }) {
 
   // while seated, a click anywhere on the scene or Esc stands up. Listening on the
   // canvas leaves the tooltip dots and the monitor/laptop websites clickable.
+  // At the oche a click throws a dart instead, so only Esc (or the HUD) leaves.
   const gl = useThree((state) => state.gl);
   useEffect(() => {
     if (isStanding) return;
@@ -205,6 +249,7 @@ export default function Model({ cameraControlsRef, ...props }) {
     let down = null;
     const onPointerDown = (e) => (down = { x: e.clientX, y: e.clientY });
     const onClick = (e) => {
+      if (atDarts) return;
       const moved = down && Math.hypot(e.clientX - down.x, e.clientY - down.y);
       if (moved > CLICK_SLOP) return;
       setSeat(null);
@@ -220,7 +265,7 @@ export default function Model({ cameraControlsRef, ...props }) {
       canvas.removeEventListener("click", onClick);
       window.removeEventListener("keydown", onKeyDown);
     };
-  }, [isStanding, gl]);
+  }, [isStanding, atDarts, gl]);
 
   //tooltips functionality
   const handleActiveToolTip = (id) => {
@@ -1287,7 +1332,8 @@ export default function Model({ cameraControlsRef, ...props }) {
         material={bakedTexture}
         position={[1.973, 1.836, 0.744]}
       >
-        {activeToolTip != "pacea" ? (
+        {/* hidden at the oche, where it would float over the game */}
+        {!atDarts && (activeToolTip != "pacea" ? (
           <Html
             center
             position={ROOM_OBJECTS.pacea.buttonPosition}
@@ -1311,12 +1357,12 @@ export default function Model({ cameraControlsRef, ...props }) {
               className="w-5 h-5 rounded-full bg-blue-600"
             ></div>
           </Html>
-        )}
+        ))}
         <Html
           center
           position={ROOM_OBJECTS.pacea.tooltipPosition}
           distanceFactor={0.003}
-          wrapperClass={activeToolTip === "pacea" ? "label" : "hidden"}
+          wrapperClass={activeToolTip === "pacea" && !atDarts ? "label" : "hidden"}
         >
           {ROOM_OBJECTS.pacea.description}
         </Html>
@@ -1408,11 +1454,26 @@ export default function Model({ cameraControlsRef, ...props }) {
         position={[-1.306, 0.712, -1.98]}
         rotation={[0, 0, -1.58]}
       />
+      {/* the darts left in the board; they're yours to throw at the oche */}
       <mesh
         geometry={nodes.dartsArrows.geometry}
         material={bakedTexture}
         position={[1.781, 1.824, 0.806]}
         rotation={[-Math.PI / 2, -1.52, 0]}
+        visible={!atDarts}
+      />
+
+      {/* the dartboard, playable: hover it for "Play darts", click to throw */}
+      <DartsBoard
+        active={atDarts}
+        boardRef={dartboardRef}
+        hitRadius={BOARD.radius + (isDesktop ? 0.05 : 0.16)}
+        targetProps={{
+          onClick: handleClickSeat("darts"),
+          onPointerOver: () => setHoveredSeat("darts"),
+          onPointerOut: unhover("darts"),
+          onPointerMove: trackSeatPointer,
+        }}
       />
       <mesh
         geometry={nodes.turntableStand.geometry}
@@ -1475,7 +1536,8 @@ export default function Model({ cameraControlsRef, ...props }) {
         position={[1.953, 2.649, -0.503]}
       />
 
-      {/* "Click to sit" tooltip, beside the pointer while it's over the chair or sofa.
+      {/* "Click to sit" tooltip, beside the pointer while it's over the chair or sofa
+          ("Play darts" over the dartboard).
           Its wrapper sits right under the pointer, so it must let the pointer through to
           the canvas: drei's pointerEvents prop only applies in transform mode, hence the style */}
       <group ref={seatTooltipRef}>
@@ -1486,7 +1548,7 @@ export default function Model({ cameraControlsRef, ...props }) {
               isStanding && hoveredSeat !== null ? "opacity-100" : "opacity-0"
             }`}
           >
-            Click to sit
+            {seatLabel.current}
           </div>
         </Html>
       </group>

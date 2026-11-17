@@ -39,6 +39,49 @@ export function whenArrived(play) {
 }
 
 /**
+ * From the moment a trip's outro has finished until its intro, the cover holds still: nothing on screen
+ * moves. A page with heavy first work (a WebGL scene mounting and uploading its textures blocks the main
+ * thread for a few hundred ms) does it then, so it never stalls the year mid-entrance.
+ */
+export const SETTLED_EVENT = "timetravel:settled";
+const SETTLED = "settled";
+
+/** Called by the trip once its outro has finished. */
+export function announceSettled() {
+  document.documentElement.setAttribute(TRAVELLING_ATTR, SETTLED);
+  window.dispatchEvent(new Event(SETTLED_EVENT));
+}
+
+/** Whether heavy work may start now: no trip is running, or its cover holds still. */
+export function travelSettled() {
+  if (typeof document === "undefined") return true;
+  const state = document.documentElement.getAttribute(TRAVELLING_ATTR);
+  return state === null || state === SETTLED;
+}
+
+/** Calls `start` at once if travelSettled(), or when the trip's cover holds still. */
+export function whenSettled(start) {
+  if (travelSettled()) {
+    start();
+    return () => {};
+  }
+  const go = () => {
+    cancel();
+    start();
+  };
+  const cancel = () => {
+    window.removeEventListener(SETTLED_EVENT, go);
+    window.removeEventListener(ARRIVE_EVENT, go);
+    clearTimeout(timer);
+  };
+  window.addEventListener(SETTLED_EVENT, go);
+  // A trip cut short announces its arrival as it unwinds.
+  window.addEventListener(ARRIVE_EVENT, go);
+  const timer = setTimeout(go, ARRIVE_WAIT);
+  return cancel;
+}
+
+/**
  * A page that spans years points at one moment inside its range: the axis marks that (fractional)
  * year in the accent. `null` takes the mark away.
  */

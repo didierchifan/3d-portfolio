@@ -37,3 +37,6 @@ next-env.d.ts
 
 # time-travel lab: history of saved variations (the shipped config is app/components/time-travel/travel.config.json)
 /app/lab/time-travel/saved.json
+
+# darts lab: history of saved looks (the shipped look is app/isometric-room/darts/look.json)
+/app/lab/darts/saved.json

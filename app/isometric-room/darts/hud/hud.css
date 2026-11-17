@@ -1,0 +1,820 @@
+/* The darts HUD, in the site's own language: #181818 cards with a hairline, #f5f5f7
+   ink, the orange of the room's dots for what matters now, Inter for words and the
+   time travel's Archivo numerals, on their width axis, for scores. */
+
+.darts-hud {
+  --ink: #f5f5f7;
+  --ink-2: rgb(245 245 247 / 0.6); /* secondary text */
+  --ink-3: rgb(245 245 247 / 0.42); /* labels, superseded numbers */
+  --line: rgb(245 245 247 / 0.1);
+  --fill: rgb(245 245 247 / 0.07);
+  --fill-hover: rgb(245 245 247 / 0.12);
+  --focus: rgb(245 245 247 / 0.9);
+  --press: scale(0.96);
+
+  position: absolute;
+  inset: 0;
+  z-index: 20; /* the page's own step for overlays over the canvas */
+  pointer-events: none;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+}
+
+.darts-panel,
+.darts-over-board {
+  position: absolute;
+  pointer-events: auto;
+}
+
+.darts-over-board {
+  display: grid;
+  place-items: center;
+}
+
+.darts-callout-spot {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+
+.darts-hud button {
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.darts-hud input {
+  font: inherit;
+  user-select: text;
+}
+
+/* neutral focus rings: they shouldn't read as one more orange thing */
+.darts-hud button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.darts-hud .sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* ── the control rail ── */
+
+.darts-controls {
+  position: absolute;
+  top: 16px;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.darts-controls__rail {
+  display: flex;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 10px;
+  background: #181818;
+  color: var(--ink);
+  box-shadow:
+    0 8px 24px rgb(0 0 0 / 0.28),
+    inset 0 0 0 1px rgb(255 255 255 / 0.06);
+  pointer-events: auto;
+}
+
+.darts-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 14px;
+  border-radius: 7px;
+  color: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  transition-property: background-color, transform;
+  transition-duration: 150ms;
+  transition-timing-function: ease-out;
+}
+@media (hover: hover) {
+  .darts-control:hover {
+    background: var(--fill-hover);
+  }
+}
+.darts-control:active {
+  transform: var(--press);
+}
+.darts-control--icon {
+  justify-content: center;
+  width: 40px;
+  padding: 0;
+  color: var(--ink-2);
+}
+.darts-control kbd {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--fill);
+  color: var(--ink-3);
+  font-family: inherit;
+  font-size: 11px;
+  line-height: 16px;
+}
+
+@media (max-width: 768px) {
+  /* phones: the rail takes over the top nav strip, with 44px targets */
+  .darts-controls {
+    top: 0;
+    align-items: center;
+    justify-content: flex-end;
+    padding: 0 12px;
+    background: #181818;
+    pointer-events: auto;
+  }
+  .darts-controls__rail {
+    box-shadow: none;
+  }
+  .darts-control {
+    height: 44px;
+  }
+  .darts-control--icon {
+    width: 44px;
+  }
+}
+
+/* on phones the score area covers the bottom nav bar edge to edge */
+.darts-phone-cover {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: var(--time-axis-h, 0px);
+  background: #181818;
+  pointer-events: auto;
+}
+
+.darts-hint {
+  position: absolute;
+  margin: 0;
+  padding: 5px 10px;
+  border-radius: 6px;
+  background: #181818;
+  color: var(--ink-2);
+  font-size: 12px;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+/* the checkout's order, on the board */
+.darts-step {
+  display: grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--step);
+  color: #181818;
+  font: 700 11px/1 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.35);
+  opacity: 0.7;
+  pointer-events: none;
+}
+.darts-step--next {
+  opacity: 1;
+}
+
+/* ── the player cards ── */
+
+.studio-side {
+  height: 100%;
+}
+
+.studio-card,
+.studio-dialog,
+.studio-callout {
+  color: var(--ink);
+  box-shadow:
+    0 18px 44px rgb(0 0 0 / 0.28),
+    inset 0 0 0 1px rgb(255 255 255 / 0.06);
+}
+
+.studio-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px 18px;
+  border-radius: var(--studio-radius);
+  background: rgb(from var(--studio-panel) r g b / var(--studio-alpha));
+  transition: box-shadow 250ms ease-out;
+}
+.studio-card.is-up {
+  box-shadow:
+    0 18px 44px rgb(0 0 0 / 0.28),
+    inset 0 0 0 1px rgb(from var(--studio-accent) r g b / 0.6);
+}
+
+/* the player who isn't up steps back: the card stays solid, its contents dim */
+.studio-card > * {
+  transition: opacity 250ms ease-out;
+}
+.studio-card:not(.is-up):not(.is-won):not(.studio-card--solo) > * {
+  opacity: 0.5;
+}
+
+.studio-card__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 22px;
+  font-size: 14px;
+}
+.studio-dot {
+  display: inline-block;
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+.studio-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 500;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.studio-badge {
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--studio-accent);
+  color: #181818;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 16px;
+}
+
+.studio-remaining {
+  margin: 2px 0 -2px;
+  line-height: 0.82;
+}
+
+/* the time travel's numerals: a new value arrives squeezed and stretches out to
+   width, the way the axis's years do */
+.studio-score {
+  display: inline-block;
+  font-family: var(--font-archivo), system-ui, sans-serif;
+  font-size: 104px;
+  font-weight: 800;
+  font-stretch: var(--studio-stretch);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.035em;
+  animation: studio-stretch 520ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.studio-score--mid {
+  font-size: 44px;
+  letter-spacing: -0.03em;
+}
+
+@keyframes studio-stretch {
+  from {
+    font-stretch: 62%;
+    opacity: 0.35;
+  }
+  to {
+    font-stretch: var(--studio-stretch);
+    opacity: 1;
+  }
+}
+
+.studio-turn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 28px;
+}
+.studio-turn__total {
+  margin-left: auto;
+  font-family: var(--font-archivo), system-ui, sans-serif;
+  font-size: 22px;
+  font-weight: 800;
+  font-stretch: var(--studio-stretch);
+  font-variant-numeric: tabular-nums;
+}
+
+.studio-pills {
+  display: flex;
+  gap: 4px;
+}
+.studio-pill {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 6px;
+  background: var(--fill-hover);
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.studio-pill.is-empty {
+  background: none;
+  box-shadow: inset 0 0 0 1px rgb(245 245 247 / 0.14);
+}
+.studio-pill.is-hot {
+  background: var(--studio-accent);
+  color: #181818;
+}
+.studio-pill.is-miss {
+  background: rgb(245 245 247 / 0.05);
+  color: var(--ink-2);
+}
+
+/* the checkout. The block is always there, so a route appearing never moves the
+   rest of the card; without one it says why. */
+.studio-out {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-height: 50px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.studio-out .studio-pill {
+  background: none;
+  box-shadow: inset 0 0 0 1.5px rgb(from var(--studio-accent) r g b / 0.7);
+  color: var(--ink);
+}
+.studio-out .studio-pill.is-next {
+  background: var(--studio-accent);
+  box-shadow: none;
+  color: #181818;
+}
+.studio-out__none {
+  display: flex;
+  align-items: center;
+  height: 28px;
+  color: var(--ink-3);
+  font-size: 13px;
+}
+
+.studio-eyebrow {
+  color: var(--ink-3);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.studio-eyebrow--hot {
+  color: var(--studio-accent);
+}
+
+.studio-stats {
+  display: flex;
+  gap: 22px;
+  margin: 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.studio-stats div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.studio-stats dt {
+  color: var(--ink-3);
+  font-size: 11px;
+}
+.studio-stats dd {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.studio-stats--big {
+  flex-direction: column;
+  gap: 14px;
+  padding-top: 0;
+  border-top: 0;
+}
+
+/* the chalker's column, quietly: what each turn scored and what it left, latest
+   first; a superseded remainder is struck through rather than wiped */
+.studio-history {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+  padding: 12px 0 0;
+  border-top: 1px solid var(--line);
+  list-style: none;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.studio-history li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  color: var(--ink-2);
+}
+.studio-history li > :last-child {
+  color: var(--ink);
+}
+.studio-history .is-old {
+  color: var(--ink-3) !important;
+  text-decoration: line-through;
+  text-decoration-color: rgb(245 245 247 / 0.35);
+}
+.studio-history .is-bust {
+  color: var(--studio-accent);
+}
+
+/* ── setup and game over ── */
+
+.studio-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: min(100%, 380px);
+  padding: 20px;
+  border-radius: calc(var(--studio-radius) + 4px);
+  background: var(--studio-panel);
+}
+.studio-dialog__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+.studio-title {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.studio-segmented {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 10px;
+  background: rgb(245 245 247 / 0.06);
+}
+/* state is colour only: the weight never changes, so nothing reflows */
+.studio-segmented button {
+  flex: 1;
+  height: 40px;
+  border-radius: 7px;
+  color: var(--ink-2);
+  font-size: 14px;
+  font-weight: 500;
+  transition-property: background-color, color, transform;
+  transition-duration: 150ms;
+  transition-timing-function: ease-out;
+}
+@media (hover: hover) {
+  .studio-segmented button:hover {
+    background: rgb(245 245 247 / 0.06);
+    color: var(--ink);
+  }
+}
+.studio-segmented button:active {
+  transform: var(--press);
+}
+.studio-segmented button[aria-checked="true"] {
+  background: var(--ink);
+  color: var(--studio-panel);
+}
+.studio-segmented--big button {
+  height: 76px;
+  font-family: var(--font-archivo), system-ui, sans-serif;
+  font-size: 40px;
+  font-weight: 800;
+  font-stretch: var(--studio-stretch);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+}
+.studio-segmented--big button[aria-checked="true"] {
+  background: var(--studio-accent);
+  color: #181818;
+}
+
+/* the setup card keeps one size through both steps, so it never jumps; each
+   step's button sits at the bottom */
+.studio-dialog--setup {
+  min-height: 286px;
+}
+.studio-dialog__go {
+  margin-top: auto;
+}
+
+.studio-back {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin: -2px 2px -2px -4px;
+  border-radius: 6px;
+  color: var(--ink-2);
+  transition-property: background-color, color;
+  transition-duration: 150ms;
+  transition-timing-function: ease-out;
+}
+/* a 40px target round the 24px button */
+.studio-back::before {
+  content: "";
+  position: absolute;
+  inset: -8px;
+}
+@media (hover: hover) {
+  .studio-back:hover {
+    background: var(--fill-hover);
+    color: var(--ink);
+  }
+}
+.studio-dialog--setup[data-step="names"] .studio-dialog__head {
+  justify-content: flex-start;
+  align-items: center;
+}
+.studio-dialog--setup[data-step="names"] .studio-eyebrow {
+  margin-left: auto;
+}
+
+.studio-names {
+  display: grid;
+  gap: 12px;
+}
+.studio-name-field {
+  display: grid;
+  gap: 6px;
+}
+.studio-name-field__label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 500;
+}
+.studio-hint {
+  margin: -4px 0 0;
+  color: var(--ink-3);
+  font-size: 12px;
+  text-wrap: pretty;
+}
+.studio-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  height: 46px;
+  padding: 0 12px;
+  border-radius: 8px;
+  background: rgb(245 245 247 / 0.06);
+  transition: box-shadow 150ms ease-out;
+}
+.studio-field:focus-within {
+  box-shadow: inset 0 0 0 1.5px var(--focus);
+}
+.studio-field input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: 16px; /* 16px keeps iOS from zooming in */
+  outline: none;
+}
+.studio-field input::placeholder {
+  color: var(--ink-3);
+}
+
+.studio-primary,
+.studio-ghost {
+  height: 46px;
+  border-radius: 8px;
+  font-size: 15px;
+  font-weight: 600;
+  transition-property: background-color, color, transform;
+  transition-duration: 150ms;
+  transition-timing-function: ease-out;
+}
+/* like the nav's buttons: white, warming to orange */
+.studio-primary {
+  background: var(--ink);
+  color: var(--studio-panel);
+}
+@media (hover: hover) {
+  .studio-primary:hover {
+    background: var(--studio-accent);
+    color: #181818;
+  }
+}
+.studio-ghost {
+  background: rgb(245 245 247 / 0.08);
+  color: var(--ink);
+}
+@media (hover: hover) {
+  .studio-ghost:hover {
+    background: rgb(245 245 247 / 0.14);
+  }
+}
+.studio-primary:active,
+.studio-ghost:active {
+  transform: var(--press);
+}
+.studio-actions {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr;
+  gap: 8px;
+}
+
+.studio-winner {
+  margin: 0;
+  font-family: var(--font-archivo), system-ui, sans-serif;
+  font-size: 48px;
+  font-weight: 800;
+  font-stretch: var(--studio-stretch);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+  line-height: 0.95;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.studio-muted {
+  margin: -6px 0 0;
+  color: var(--ink-2);
+  font-size: 14px;
+}
+.studio-new {
+  color: var(--studio-accent);
+}
+
+.studio-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.studio-table th,
+.studio-table td {
+  padding: 8px 0;
+  border-top: 1px solid rgb(245 245 247 / 0.08);
+  text-align: right;
+}
+.studio-table th[scope="row"] {
+  font-weight: 500;
+  text-align: left;
+}
+.studio-table th[scope="row"] .studio-dot {
+  margin-right: 8px;
+  vertical-align: 1px;
+}
+.studio-table thead th {
+  padding-top: 0;
+  border-top: 0;
+  color: var(--ink-3);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* ── a turn's call ── */
+
+.studio-callout {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 14px 28px 12px;
+  border-radius: calc(var(--studio-radius) + 2px);
+  background: var(--studio-panel);
+}
+.studio-callout__title {
+  font-family: var(--font-archivo), system-ui, sans-serif;
+  font-size: 64px;
+  font-weight: 800;
+  font-stretch: var(--studio-stretch);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+  line-height: 0.9;
+  animation: studio-stretch 520ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.studio-callout__sub {
+  color: var(--ink-2);
+  font-size: 14px;
+}
+.studio-callout--max {
+  background: var(--studio-accent);
+  color: #181818;
+}
+.studio-callout--max .studio-callout__sub {
+  color: rgb(24 24 24 / 0.7);
+}
+.studio-callout--win .studio-callout__title {
+  color: var(--studio-accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .studio-score,
+  .studio-callout__title {
+    animation: none;
+  }
+}
+
+/* ── phones: two compact cards below the board, dialogs in their place ── */
+
+.is-phone .darts-over-board {
+  align-items: stretch;
+  justify-items: stretch;
+}
+.studio-columns {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 8px;
+  height: 100%;
+}
+.is-phone .studio-card {
+  gap: 8px;
+  padding: 12px;
+}
+.is-phone .studio-score {
+  font-size: 54px;
+}
+.is-phone .studio-turn {
+  height: 24px;
+}
+.is-phone .studio-pills {
+  flex: 1;
+}
+.is-phone .studio-pill {
+  flex: 1;
+  min-width: 0;
+  height: 24px;
+  padding: 0 4px;
+  font-size: 12px;
+}
+.is-phone .studio-turn__total {
+  display: none;
+}
+.is-phone .studio-out {
+  gap: 5px;
+  min-height: 44px;
+  padding-top: 8px;
+}
+.is-phone .studio-out__none {
+  height: 24px;
+  font-size: 12px;
+}
+.is-phone .studio-stats {
+  gap: 14px;
+  padding-top: 8px;
+}
+.is-phone .studio-stats dd {
+  font-size: 13px;
+}
+.is-phone .studio-history {
+  padding-top: 8px;
+  font-size: 12px;
+}
+.is-phone .studio-dialog {
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  gap: 10px;
+  padding: 14px;
+}
+.is-phone .studio-segmented button {
+  height: 44px;
+}
+.is-phone .studio-segmented--big button {
+  height: 54px;
+  font-size: 30px;
+}
+.is-phone .studio-field {
+  height: 46px;
+}
+/* phones: the setup sizes to its content inside the tall box HudView gives it,
+   low under the board for the game, at the top for names, above the keyboard */
+.is-phone .studio-dialog--setup {
+  height: auto;
+  min-height: 0;
+  justify-content: flex-start;
+}
+.is-phone .studio-dialog--setup[data-step="game"] {
+  align-self: end;
+}
+.is-phone .studio-dialog--setup[data-step="names"] {
+  align-self: start;
+}
+.is-phone .studio-dialog__go {
+  margin-top: 4px;
+}
+.is-phone .studio-winner {
+  font-size: 34px;
+}

@@ -1,0 +1,74 @@
+/* A round's total, and the final score: the time travel's display face, set wide. */
+.darts-callout {
+  font-family: var(--font-archivo), system-ui, sans-serif;
+  font-size: 44px;
+  font-weight: 800;
+  font-stretch: 115%;
+  line-height: 0.85;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (min-width: 768px) {
+  .darts-callout {
+    font-size: 56px;
+  }
+}
+
+/* The score that pops up beside a dart as it lands. */
+.darts-hit {
+  padding: 4px 7px;
+  border-radius: 5px;
+  background: #181818;
+  color: #f5f5f7;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  animation: darts-hit 1000ms cubic-bezier(0.23, 1, 0.32, 1) forwards;
+}
+
+.darts-hit--special {
+  background: var(--accent, #f97316);
+  color: #181818;
+}
+
+.darts-hit--miss {
+  color: rgb(245 245 247 / 0.6);
+}
+
+@keyframes darts-hit {
+  0% {
+    opacity: 0;
+    transform: translateY(4px) scale(0.94);
+  }
+  15%,
+  75% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-3px) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .darts-hit {
+    animation-name: darts-hit-fade;
+  }
+}
+
+@keyframes darts-hit-fade {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  15%,
+  75% {
+    opacity: 1;
+  }
+}

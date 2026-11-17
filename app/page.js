@@ -20,6 +20,7 @@ import { Analytics } from "@vercel/analytics/react";
 
 import AmbientSound from "./isometric-room/components/AmbientSound";
 import TravelReady from "./components/time-travel/TravelReady";
+import DartsHud from "./isometric-room/darts/LazyDartsHud";
 
 export default function Homepage() {
   // @TODO Add an useEffect withouth a dependency so that you render the loading component once.
@@ -59,9 +60,10 @@ export default function Homepage() {
               zoom: isMobile ? 60 : 200,
             }}
           >
-            <Experience />
-            {/* Tells a time travel waiting under its cover that the room has drawn. */}
-            <TravelReady />
+            {/* Under a time travel's cover, the room mounts once the year holds still, then tells the travel it has drawn. */}
+            <TravelReady>
+              <Experience />
+            </TravelReady>
           </Canvas>
           {/* The room fades into the dark under the time axis, so the axis always reads on ink. */}
           <div
@@ -72,6 +74,8 @@ export default function Homepage() {
               background: "linear-gradient(to bottom, rgb(24 24 24 / 0), #181818 55%)",
             }}
           />
+          {/* score, darts and controls while playing the dartboard */}
+          <DartsHud />
         </div>
 
         {isMobile ? (

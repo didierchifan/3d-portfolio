@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import saved from "./travel.config.json";
 import { normalizeConfig } from "./config";
-import { ARRIVE_EVENT, READY_EVENT, TRAVELLING_ATTR } from "./ready";
+import { ARRIVE_EVENT, READY_EVENT, TRAVELLING_ATTR, announceSettled } from "./ready";
 import { STATIONS, cleanPath, stationAt } from "./stations";
 import TimeAxis from "./TimeAxis";
 import TravelCover from "./TravelCover";
@@ -219,6 +219,8 @@ export default function TimeTravel({ children }) {
       });
       out.timeline.play();
       if (!(await engine.finished(out.timeline)) || !alive) return;
+      // The year has landed and the cover holds still: a heavy page may do its first work now.
+      announceSettled();
 
       await Promise.race([Promise.all([ready, delay((trip.config.hold * 1000) / trip.speed)]), delay(MAX_WAIT)]);
       if (!alive) return;

@@ -24,6 +24,7 @@ export const VARIANTS = {
     bladeEdge: "#f4f1ea",
     handle: "#f4f1ea",
     ball: "#e45223",
+    // The ball's path, dashed as in the diagrams.
     trail: "#e45223",
   },
   asap: {
@@ -43,7 +44,8 @@ export const VARIANTS = {
     bladeEdge: "#f9eb32",
     handle: "#f9eb32",
     ball: "#e45223",
-    trail: "#1c1c1b",
+    // The ball's path, dashed in white.
+    trail: "#ffffff",
   },
 };
 
