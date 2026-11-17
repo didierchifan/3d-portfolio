@@ -18,6 +18,11 @@ const CONFIG = normalizeConfig(saved);
 
 /** The knobs, on the real pages. Development only: in production this is null and leva never ships with it. */
 const TravelTweaks = process.env.NODE_ENV === "development" ? dynamic(() => import("./TravelTweaks"), { ssr: false }) : null;
+/** The knobs show at /controls only: the room, with the panel on top. No other address shows them. */
+const CONTROLS_PATH = TravelTweaks ? "/controls" : null;
+const ROOM_PATH = "/";
+/** The era a path shows. In development /controls is the room's era too. */
+const eraAt = (path) => stationAt(CONTROLS_PATH && cleanPath(path) === CONTROLS_PATH ? ROOM_PATH : path);
 
 /** GSAP and the timeline builders load on idle or on intent, never with the room's first paint. */
 let enginePromise;
@@ -60,8 +65,11 @@ async function priorityImage(root) {
 export default function TimeTravel({ children }) {
   const pathname = usePathname();
   const router = useRouter();
-  const station = stationAt(pathname);
+  const station = eraAt(pathname);
+  const tweaking = !!CONTROLS_PATH && cleanPath(pathname) === CONTROLS_PATH;
   const pathRef = useRef(pathname);
+  // Where the room is for this visit: a trip back to it from a /controls session lands on /controls.
+  const roomHref = useRef(ROOM_PATH);
   const page = useRef(null);
   const dim = useRef(null);
   const backdrop = useRef(null);
@@ -84,11 +92,12 @@ export default function TimeTravel({ children }) {
   }, []);
 
   const travel = useCallback((to, { startYear } = {}) => {
-    const from = stationAt(pathRef.current);
+    const from = eraAt(pathRef.current);
     if (busy.current || !from || !to || to.path === from.path) return false;
+    const href = to.path === ROOM_PATH ? roomHref.current : to.path;
     // Reduced motion: no cover, no fades. A plain navigation; the axis jumps to the new era.
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      router.push(to.path, { scroll: false });
+      router.push(href, { scroll: false });
       return true;
     }
     busy.current = true;
@@ -98,6 +107,7 @@ export default function TimeTravel({ children }) {
       id: Date.now(),
       from,
       to,
+      href,
       startYear: startYear ?? axis.current?.getYear() ?? from.year,
       width: window.innerWidth,
       config: config.current,
@@ -108,7 +118,7 @@ export default function TimeTravel({ children }) {
 
   /** From the dev panel: travel to whichever era is not the current one. */
   const travelOn = useCallback(() => {
-    const here = stationAt(pathRef.current);
+    const here = eraAt(pathRef.current);
     if (here) travel(STATIONS.find((s) => s.path !== here.path));
   }, [travel]);
 
@@ -122,6 +132,8 @@ export default function TimeTravel({ children }) {
   // mid-outro): abandon the trip and let the axis glide.
   useEffect(() => {
     pathRef.current = pathname;
+    const path = cleanPath(pathname);
+    if (path === ROOM_PATH || path === CONTROLS_PATH) roomHref.current = path;
     const waiting = arrival.current;
     if (waiting && cleanPath(pathname) === waiting.path) waiting.resolve();
     else if (busy.current && !pushed.current) end();
@@ -145,8 +157,8 @@ export default function TimeTravel({ children }) {
       if (!link || link.closest(".tt-axis") || (link.target && link.target !== "_self") || link.hasAttribute("download")) return;
       const url = new URL(link.href, window.location.href);
       if (url.origin !== window.location.origin) return;
-      const to = stationAt(url.pathname);
-      const from = stationAt(window.location.pathname);
+      const to = eraAt(url.pathname);
+      const from = eraAt(window.location.pathname);
       if (!to || !from || to === from) return;
       // Before React sees it, so next/link never starts its own navigation.
       e.preventDefault();
@@ -165,7 +177,7 @@ export default function TimeTravel({ children }) {
     let settle = () => {};
     const timelines = [];
     const [signalled, stopListening] = trip.to.ready === "signal" ? listenOnce(READY_EVENT) : [null, () => {}];
-    const arrived = new Promise((resolve) => (arrival.current = { path: trip.to.path, resolve }));
+    const arrived = new Promise((resolve) => (arrival.current = { path: trip.href, resolve }));
     // The page that mounts under the cover holds its entrance until the intro (see whenArrived).
     document.documentElement.setAttribute(TRAVELLING_ATTR, "");
 
@@ -195,7 +207,7 @@ export default function TimeTravel({ children }) {
           pushed.current = true;
           // The next page mounts into an unscaled wrapper, so it measures its real size.
           engine.parkPage(trip.config, ctx);
-          router.push(trip.to.path, { scroll: false });
+          router.push(trip.href, { scroll: false });
         },
         null,
         out.covered,
@@ -224,7 +236,7 @@ export default function TimeTravel({ children }) {
     run().catch((error) => {
       console.error(error);
       if (alive) {
-        if (!pushed.current) router.push(trip.to.path);
+        if (!pushed.current) router.push(trip.href);
         end();
       }
     });
@@ -253,8 +265,14 @@ export default function TimeTravel({ children }) {
           <div ref={dim} className="tt-dim" aria-hidden="true" />
           {trip && <TravelCover key={trip.id} ref={cover} trip={trip} config={trip.config} />}
           <TimeAxis ref={axis} current={station ?? trip.to} driven={!!trip} locked={!!trip} onSelect={travel} onIntent={warm} />
-          {TravelTweaks && (
-            <TravelTweaks initial={config.current} slowmo={speed.current} onChange={setConfig} onSlowmo={setSpeed} onTravel={travelOn} />
+          {TravelTweaks && tweaking && (
+            <TravelTweaks
+              initial={config.current}
+              slowmo={speed.current}
+              onChange={setConfig}
+              onSlowmo={setSpeed}
+              onTravel={travelOn}
+            />
           )}
         </>
       )}

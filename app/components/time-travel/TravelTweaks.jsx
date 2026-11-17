@@ -12,7 +12,8 @@ const SAVE_URL = "/lab/time-travel/save";
 /**
  * Every knob of the transition, on the real pages, in development. A change applies to the next trip;
  * "new variation" draws a whole seeded config and travels at once; "save" writes travel.config.json,
- * which is what production ships. Its own leva store, so it never mixes with other panels.
+ * which is what production ships. Its own leva store, so it never mixes with other panels. Shown at
+ * /controls only (the room, with this panel on top); other pages never draw it.
  */
 export default function TravelTweaks({ initial, slowmo, onChange, onSlowmo, onTravel }) {
   const store = useCreateStore();
@@ -86,10 +87,10 @@ export default function TravelTweaks({ initial, slowmo, onChange, onSlowmo, onTr
 
   return (
     <>
+      {/* Pinned top-right: no drag handle, so it can't be moved by accident. */}
       <LevaPanel
         store={store}
-        collapsed
-        titleBar={{ title: `Time travel · ${config.mode} #${config.seed}`, filter: false, position: { x: 0, y: 96 } }}
+        titleBar={{ title: `Time travel · ${config.mode} #${config.seed}`, filter: false, drag: false }}
         theme={{ sizes: { rootWidth: "340px", controlWidth: "150px" } }}
       />
       {toast && (
