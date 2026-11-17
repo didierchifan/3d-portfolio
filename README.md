@@ -22,7 +22,7 @@ This project uses [`next/font`](https://nextjs.org/docs/basic-features/font-opti
 
 ## Time axis and time travel
 
-`/architecture` (2018, M.Arch.), `/teaching` (2019), `/pingpong` (2020, PingPong+6), `/punctoranj` (2021, PUNCTORANJ), `/` (2022, A WebGL Story), `/dj` (2024, DJ-ing) and `/present` (2026, building websites) sit on a time axis at the bottom of the screen; moving between them plays a horizontal page transition. The eras are in `app/components/time-travel/stations.js`. The axis is scaled so an era's neighbors are always on screen; eras further away run off past its faded ends. `/punctoranj` and `/dj` are placeholders for now: one centered word, SOON (`app/components/soon/`). Their `ready: "paint"` lets a trip reveal them after their first frames, since there is no image to wait for.
+`/architecture` (2018, M.Arch.), `/teaching` (2019), `/pingpong` (2020, PingPong+6), `/punctoranj` (2021, PUNCTORANJ), `/` (2022, A WebGL Story), `/dj` (2024, DJ-ing) and `/present` (2026, building websites) sit on a time axis at the bottom of the screen; moving between them plays a horizontal page transition. The eras are in `app/components/time-travel/stations.js`. The axis is scaled so an era's neighbors are always on screen; eras further away run off past its faded ends. `/dj` is a placeholder for now: one centered word, SOON (`app/components/soon/`). Its `ready: "paint"`, like `/punctoranj`'s, lets a trip reveal it after its first frames, since there is no image to wait for.
 
 Every era has its dot and its year in bold under the ruler, and a title above it. No two titles ever overlap: `app/components/time-travel/titles.js` places them for the current era. The current title reads rightwards from the needle (in full only when it ends short of the next era). Then, nearest first on each side, every other title reads toward the needle when it has room, away from it when it would run into a nearer title, and is left out (dot and year stay) when it fits neither way. The layout is computed for the narrowest desktop axis, from estimated text widths, so the server renders exactly what the client keeps. Phones name only the current era. On 2026-11-15 every era page was checked in a browser at 1440, 1024, 800, 390 and 360px wide: no two pieces of axis text intersect, and the needle crosses none.
 
@@ -75,6 +75,15 @@ The layout was decided on 2026-11-15 by comparing three directions side by side 
 - Tour: every 12 s of play the next mode comes up; picking a mode jumps the tour there and it carries on. Pause stops the game and the tour. Sound is off until turned on; it is synthesized (`app/pingpong/sound.js`), with no audio files.
 - Entrance: the table assembles from its exploded axonometric. The frame rises, the triangles drop in around the hexagon, then the nets, then the paddles serve. It plays after a trip's intro (`whenArrived`); the travel waits for the canvas's first frames (`ready: "signal"`). Under reduced motion there is no entrance and no flip animation, and the game starts paused.
 - Tone: paper.
+
+## PUNCTORANJ
+
+`/punctoranj` (2021 on the axis) shows the architecture studio's website, [punctoranj.ro](https://www.punctoranj.ro/), live in an iframe (`app/punctoranj/`). punctoranj.ro sends no `X-Frame-Options` or CSP, so it can be framed. The iframe is sandboxed so the site can't navigate the portfolio away; its own links that open new tabs still work.
+
+- Sheet: the frame and a title block read as one drawing sheet, in the same title-block cells as `/teaching`'s project card. On desktop the title block is a strip down the right edge. Below 1024px it is a band under the frame. It holds the studio's name, a note saying what the frame is, a link to the site, the year, the scale and the copyright.
+- Scale: frames 600px and wider lay the site out 1280px wide (`DESKTOP_W`) and scale it down to fit, so it reads as on a laptop. Narrower frames (phones) show the site's own phone layout at full size. The title block's Scale cell shows the live ratio, written like a drawing's scale (1 : 1.2 at 1440×900).
+- Loading: the frame shows the site's own paper and a small orange dot until the iframe loads, then the site fades in. The travel waits only for the page's first frames (`ready: "paint"`), not for the site.
+- Tone: ink.
 
 ## Learn More
 

@@ -1,0 +1,383 @@
+/* /punctoranj: one screen, ink like the teaching wall and the room either side of it on the axis. The
+   studio's website runs live in a frame, and frame and title block read as one drawing sheet: the title
+   block a strip down the right edge on desktop, a band along the bottom below 1024px. */
+
+.ranj {
+  --ranj-bg: #181818;
+  --ranj-ink: #ebe9e4;
+  --ranj-muted: #9a978f;
+  --ranj-line: rgb(235 233 228 / 0.14);
+  --ranj-line-strong: rgb(235 233 228 / 0.5);
+  --ranj-card: #262524;
+  /* punctoranj.ro's own paper and dot, for the frame while the site loads. */
+  --ranj-paper: #f3e6e3;
+  --ranj-orange: #f46d0e;
+  --ranj-display: var(--font-archivo), "Arial Narrow", system-ui, sans-serif;
+  --ranj-raise:
+    0 0 0 1px rgb(0 0 0 / 0.2),
+    0 2px 4px rgb(0 0 0 / 0.2),
+    0 22px 48px -16px rgb(0 0 0 / 0.6);
+  --ranj-strip: clamp(240px, 19vw, 300px);
+  --gutter: clamp(16px, 4vw, 48px);
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: var(--ranj-bg);
+  color: var(--ranj-ink);
+  font-synthesis: none;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.ranj a {
+  touch-action: manipulation;
+}
+
+.ranj-num {
+  font-variant-numeric: tabular-nums;
+}
+
+.ranj-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ---------- Header (the bar /present, /teaching and /architecture share) ---------- */
+
+.ranj-top {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  padding: 20px var(--gutter);
+}
+
+.ranj-crumbs {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+}
+
+.ranj-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  margin-left: -4px;
+  padding-right: 4px;
+  color: var(--ranj-muted);
+  text-decoration: none;
+  transition: color 150ms ease;
+}
+
+.ranj-sep {
+  color: var(--ranj-line-strong);
+}
+
+.ranj-heading {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.ranj-back:focus-visible,
+.ranj-link:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* ---------- Stage and sheet ---------- */
+
+.ranj-stage {
+  position: absolute;
+  top: 84px;
+  left: var(--gutter);
+  right: var(--gutter);
+  /* Clear of the time axis along the bottom of the screen. */
+  bottom: calc(var(--time-axis-h, 76px) + 20px);
+}
+
+.ranj-sheet {
+  height: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--ranj-strip);
+  border: 1px solid var(--ranj-line-strong);
+  background: var(--ranj-card);
+  box-shadow: var(--ranj-raise);
+}
+
+/* ---------- The drawing: the site, live ---------- */
+
+.ranj-frame {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--ranj-paper);
+  border-right: 1px solid var(--ranj-line-strong);
+}
+
+.ranj-dot {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 14px;
+  height: 14px;
+  margin: -7px 0 0 -7px;
+  border-radius: 50%;
+  background: var(--ranj-orange);
+  animation: ranj-breathe 900ms ease-in-out infinite alternate;
+}
+
+@keyframes ranj-breathe {
+  from {
+    transform: scale(0.6);
+    opacity: 0.5;
+  }
+}
+
+.ranj[data-loaded] .ranj-dot {
+  display: none;
+}
+
+.ranj-site {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+  border: 0;
+  background: var(--ranj-paper);
+  transform-origin: 0 0;
+  opacity: 0;
+  transition: opacity 400ms ease-out;
+}
+
+.ranj[data-loaded] .ranj-site {
+  opacity: 1;
+}
+
+/* ---------- The title block ---------- */
+
+.ranj-block {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.ranj-fields {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  grid-template-areas:
+    "title title"
+    "note  note"
+    "site  site"
+    "year  scale";
+}
+
+/* Every cell as a title block draws it: a small label in its top corner, the value under it. */
+.ranj-field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  padding: 8px 12px 10px;
+  border-top: 1px solid var(--ranj-line);
+}
+
+.ranj-field--title {
+  grid-area: title;
+  gap: 6px;
+  padding-block: 12px 14px;
+  border-top: 0;
+}
+
+.ranj-field--note {
+  grid-area: note;
+}
+
+.ranj-field--site {
+  grid-area: site;
+}
+
+.ranj-field--year {
+  grid-area: year;
+}
+
+.ranj-field--scale {
+  grid-area: scale;
+  border-left: 1px solid var(--ranj-line);
+}
+
+.ranj-field dt {
+  font-size: 9.5px;
+  line-height: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ranj-muted);
+}
+
+.ranj-field dd {
+  min-width: 0;
+  margin: 0;
+  font-size: 13px;
+  line-height: 16px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ranj-field--title dd {
+  font-family: var(--ranj-display);
+  font-weight: 620;
+  font-stretch: 78%;
+  font-size: 30px;
+  line-height: 1;
+  letter-spacing: -0.01em;
+}
+
+.ranj-field--note dd {
+  max-width: 34ch;
+  line-height: 1.5;
+  white-space: normal;
+  text-wrap: pretty;
+}
+
+.ranj-link {
+  color: inherit;
+  text-decoration: none;
+}
+
+.ranj-arrow {
+  display: inline-block;
+  color: var(--ranj-muted);
+  transition:
+    transform 150ms ease-out,
+    color 150ms ease;
+}
+
+.ranj-copy {
+  margin: 0;
+  padding: 8px 12px 10px;
+  border-top: 1px solid var(--ranj-line-strong);
+  color: var(--ranj-muted);
+  line-height: 14px;
+  text-wrap: balance;
+}
+
+.ranj-copy small {
+  font-size: 11px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ranj-back:hover {
+    color: var(--ranj-ink);
+  }
+
+  .ranj-link:hover .ranj-arrow {
+    color: var(--ranj-orange);
+    transform: translate(2px, -2px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ranj-dot {
+    animation: none;
+  }
+
+  .ranj-site,
+  .ranj-arrow,
+  .ranj-back {
+    transition: none;
+  }
+}
+
+/* ---------- Below 1024px: the title block becomes a band under the drawing ---------- */
+
+@media (max-width: 1023px) {
+  .ranj-sheet {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+
+  .ranj-frame {
+    border-right: 0;
+    border-bottom: 1px solid var(--ranj-line-strong);
+  }
+
+  .ranj-fields {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 0.5fr) minmax(0, 0.5fr);
+    grid-template-rows: auto auto;
+    grid-template-areas:
+      "title note note note"
+      "site  site year scale";
+  }
+
+  .ranj-field--note {
+    border-top: 0;
+    border-left: 1px solid var(--ranj-line);
+  }
+
+  .ranj-field--note dd {
+    max-width: 60ch;
+  }
+
+  .ranj-field--year {
+    border-left: 1px solid var(--ranj-line);
+  }
+
+  .ranj-copy {
+    border-top-color: var(--ranj-line);
+  }
+}
+
+/* ---------- Phones ---------- */
+
+@media (max-width: 767px) {
+  .ranj-top {
+    padding-block: 12px;
+  }
+
+  .ranj-stage {
+    top: 68px;
+    bottom: calc(var(--time-axis-h, 68px) + 12px);
+  }
+
+  .ranj-fields {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas:
+      "title title"
+      "note  note"
+      "site  scale";
+  }
+
+  .ranj-field--title {
+    padding-block: 10px 12px;
+  }
+
+  .ranj-field--title dd {
+    font-size: 24px;
+  }
+
+  .ranj-field--note {
+    border-top: 1px solid var(--ranj-line);
+    border-left: 0;
+  }
+
+  .ranj-field--year {
+    display: none;
+  }
+}
