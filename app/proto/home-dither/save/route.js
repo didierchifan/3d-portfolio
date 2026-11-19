@@ -1,0 +1,24 @@
+import { CONFIG_FILE, SAVED_FILE, isDev, readJson, writeJson } from "../files";
+
+export const dynamic = "force-dynamic";
+
+const notFound = () => new Response("Not found", { status: 404 });
+
+/** The saved configs, newest first. Dev only. */
+export async function GET() {
+  if (!isDev()) return notFound();
+  return Response.json(await readJson(SAVED_FILE, []));
+}
+
+/** Writes the config the homepage imports, and keeps it in the lab's history. Dev only. */
+export async function POST(request) {
+  if (!isDev()) return notFound();
+  const body = await request.json().catch(() => null);
+  if (!body?.config) return Response.json({ error: "Missing config" }, { status: 400 });
+  await writeJson(CONFIG_FILE, body.config);
+  const saved = await readJson(SAVED_FILE, []);
+  saved.unshift({ id: Date.now(), savedAt: new Date().toISOString(), config: body.config });
+  saved.splice(40);
+  await writeJson(SAVED_FILE, saved);
+  return Response.json({ path: CONFIG_FILE, saved });
+}

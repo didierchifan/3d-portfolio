@@ -1,0 +1,422 @@
+/* PROTOTYPE — /proto/home-dither */
+
+/* ---------- the page being judged ---------- */
+
+.hd-root {
+  position: relative;
+  min-height: 100dvh;
+  color: #f5f5f7;
+  overflow: hidden;
+  font-family: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-synthesis: none;
+  -webkit-font-smoothing: antialiased;
+  /* Sideways drags slide the axis; vertical pans and pinch zoom stay the browser's. */
+  touch-action: pan-y pinch-zoom;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.hd-root:has(.hd-axis[data-dragging]) {
+  cursor: grabbing;
+}
+
+.hd-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+
+/* ---------- the axis: the real one's metrics, centred on the screen, endless ---------- */
+
+.hd-axis {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 50%;
+  z-index: 1;
+  height: 52px;
+  transform: translateY(-50%);
+  transform-origin: 50% 50%;
+  color: #fff;
+  font-size: 12px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 14%, #000 86%, transparent);
+  mask-image: linear-gradient(to right, transparent, #000 14%, #000 86%, transparent);
+}
+
+.hd-axis:focus-visible::after {
+  content: "";
+  position: absolute;
+  left: calc(50% - 180px);
+  width: 360px;
+  top: -8px;
+  bottom: -6px;
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  border-radius: 10px;
+}
+
+.hd-axis__track {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 0;
+  height: 52px;
+  will-change: transform;
+}
+
+.hd-axis__base {
+  position: absolute;
+  bottom: 22px;
+  height: 1px;
+  background: currentColor;
+  opacity: 0.32;
+}
+
+/* quarter ticks hang from the base line; each year gets a longer one and its number */
+.hd-axis__base::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 1px;
+  height: 3px;
+  background: repeating-linear-gradient(to right, currentColor 0 1px, transparent 1px calc(var(--hd-ppy) / 4));
+}
+
+.hd-axis__year {
+  position: absolute;
+  bottom: 15px;
+  width: 1px;
+  height: 7px;
+  background: currentColor;
+  opacity: 0.55;
+}
+
+.hd-axis__label {
+  position: absolute;
+  left: 0;
+  top: 9px;
+  transform: translateX(-50%);
+  font-size: 10px;
+}
+
+.hd-era {
+  position: absolute;
+  bottom: 0;
+  width: 0;
+  height: 52px;
+}
+
+/* Titles read toward the needle (the past rightwards, the future leftwards), else away from it, else hide. */
+.hd-era__title {
+  position: absolute;
+  bottom: 28px;
+  left: 0;
+  padding: 6px 2px;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 500;
+  opacity: 0.55;
+  cursor: pointer;
+  transform: translateX(10px);
+  transition:
+    transform 300ms cubic-bezier(0.65, 0, 0.35, 1),
+    opacity 150ms ease;
+}
+
+.hd-era[data-side="future"] .hd-era__title,
+.hd-era[data-side="past"][data-dir="out"] .hd-era__title {
+  transform: translateX(calc(-100% - 10px));
+}
+
+.hd-era[data-side="future"][data-dir="out"] .hd-era__title {
+  transform: translateX(10px);
+}
+
+.hd-era[data-dir="none"] .hd-era__title {
+  visibility: hidden;
+}
+
+.hd-era[data-side="now"] .hd-era__title {
+  opacity: 1;
+}
+
+.hd-era__arrow {
+  position: absolute;
+  top: 6px;
+  transition: transform 150ms ease-out;
+}
+
+.hd-era[data-side="past"] .hd-era__arrow {
+  right: calc(100% + 2px);
+}
+
+.hd-era[data-side="future"] .hd-era__arrow {
+  left: calc(100% + 2px);
+}
+
+.hd-era[data-side="now"] .hd-era__arrow {
+  display: none;
+}
+
+.hd-era__dot {
+  position: absolute;
+  left: -2.5px;
+  bottom: 20px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.hd-era__year {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  padding: 3px 4px;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font-size: 10px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .hd-era__title:hover {
+    opacity: 1;
+  }
+
+  .hd-era[data-side="past"] .hd-era__title:hover .hd-era__arrow {
+    transform: translateX(-3px);
+  }
+
+  .hd-era[data-side="future"] .hd-era__title:hover .hd-era__arrow {
+    transform: translateX(3px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hd-era__title,
+  .hd-era__arrow {
+    transition: none;
+  }
+}
+
+/* the needle: fixed at the centre, in the accent; the hole opens under it */
+.hd-axis__needle {
+  position: absolute;
+  left: 50%;
+  bottom: 16px;
+  width: 2px;
+  height: 36px;
+  margin-left: -1px;
+  background: #f97316;
+}
+
+.hd-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* ---------- harness chrome (not part of the design) ---------- */
+
+.proto-rail {
+  position: fixed;
+  left: 16px;
+  bottom: 16px;
+  z-index: 2147483646;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-width: min(340px, calc(100vw - 32px));
+  max-height: 36vh;
+  overflow: auto;
+  padding: 4px;
+  border-radius: 12px;
+  background: rgba(10, 10, 10, 0.82);
+  -webkit-backdrop-filter: blur(12px) saturate(1.4);
+  backdrop-filter: blur(12px) saturate(1.4);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08) inset;
+  font: 12px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  cursor: default;
+}
+
+.proto-rail-title {
+  padding: 6px 8px 4px;
+  color: rgba(255, 255, 255, 0.45);
+  font-size: 11px;
+}
+
+.proto-rail-empty {
+  padding: 4px 8px 8px;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.proto-rail-item {
+  height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.72);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color 150ms ease-out, color 150ms ease-out;
+}
+
+.proto-rail-item:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+}
+
+.proto-rail-item:focus-visible {
+  outline: 2px solid rgba(255, 255, 255, 0.4);
+  outline-offset: -2px;
+}
+
+.proto-toast {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 2147483647;
+  padding: 9px 14px;
+  border-radius: 999px;
+  background: rgba(10, 10, 10, 0.82);
+  -webkit-backdrop-filter: blur(12px) saturate(1.4);
+  backdrop-filter: blur(12px) saturate(1.4);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08) inset;
+  color: #fff;
+  font: 13px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  opacity: 0;
+  transform: translateY(4px);
+  transition: opacity 150ms ease-out, transform 150ms ease-out;
+  pointer-events: none;
+}
+
+.proto-toast[data-show] {
+  opacity: 1;
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .proto-toast {
+    transition: none;
+  }
+}
+
+/* The picker — verbatim from the prototype skill's spec. */
+.proto-picker {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2147483647;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(10, 10, 10, 0.82);
+  -webkit-backdrop-filter: blur(12px) saturate(1.4);
+  backdrop-filter: blur(12px) saturate(1.4);
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.08) inset,
+    0 8px 24px rgba(0, 0, 0, 0.24),
+    0 2px 6px rgba(0, 0, 0, 0.12);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 13px;
+  line-height: 1;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.proto-picker-highlight {
+  position: absolute;
+  top: 4px;
+  left: 0;
+  height: 28px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  will-change: transform;
+}
+
+/* The slide is enabled only after first paint (data-ready), so load doesn't animate. */
+.proto-picker[data-ready] .proto-picker-highlight {
+  transition:
+    transform 250ms cubic-bezier(0.23, 1, 0.32, 1),
+    width 250ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .proto-picker[data-ready] .proto-picker-highlight { transition: none; }
+}
+
+.proto-picker-item {
+  position: relative; /* sits above the highlight */
+  display: flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.55);
+  font: inherit;
+  cursor: pointer;
+  transition: color 150ms ease-out;
+}
+
+.proto-picker-item:hover {
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.proto-picker-item:active {
+  transform: scale(0.97);
+}
+
+.proto-picker-item:focus-visible {
+  outline: 2px solid rgba(255, 255, 255, 0.4);
+  outline-offset: 2px;
+}
+
+.proto-picker-item[data-active] {
+  color: #fff;
+}
+
+.proto-picker-divider {
+  width: 1px;
+  height: 16px;
+  margin: 0 4px;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.proto-picker-replay {
+  padding: 0 10px;
+  font-size: 14px;
+}
+
+.proto-picker[data-position="top"] {
+  bottom: auto;
+  top: 24px;
+}
