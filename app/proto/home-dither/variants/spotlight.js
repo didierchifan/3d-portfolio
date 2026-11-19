@@ -54,6 +54,8 @@ float affect(float feed, vec2 q, vec2 frag) {
         u.uIntensity.value = params.spotIntensity;
         u.uDim.value = params.spotDim;
       },
+      /** Where the light is (centred CSS px, y up), for the page: the axis lights the eras inside it. */
+      light: () => ({ x: ptr.x, y: ptr.y, r: params.spotRadius, presence: uniforms.uPresence.value }),
     };
   },
 };

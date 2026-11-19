@@ -1,12 +1,14 @@
 "use client";
-// PROTOTYPE — /proto/home-dither. Picker (pointer model) + leva (every knob) + the axis and the dive.
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+// PROTOTYPE — /proto/home-dither. leva (the pointer model on top, then every knob) + the axis and the dive.
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Leva, button, useControls } from "leva";
 import { TONES } from "@/app/components/time-travel/stations";
 import { SHAPES, createDither } from "./core";
-import { TRAVEL, TUNNEL, createTravel, defaultsOf, startTravel, travelling } from "./travel";
-import Axis, { AXIS } from "./Axis";
+import { TRAVEL, TUNNEL, axisView, createTravel, defaultsOf, startTravel, travelling } from "./travel";
+import Axis, { AXIS, LANE } from "./Axis";
+import Name from "./Name";
+import { DOT } from "./dot";
 import { mono } from "./font";
 import spotlight from "./variants/spotlight";
 import wake from "./variants/wake";
@@ -34,21 +36,14 @@ const writeParam = (key, value) => {
 };
 const newSeed = () => Math.floor(Math.random() * 100000);
 const pick = (values, schema) => Object.fromEntries(Object.keys(schema).filter((k) => k in (values ?? {})).map((k) => [k, values[k]]));
-const smoothstep = (a, b, x) => {
-  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
-  return t * t * (3 - 2 * t);
-};
-
 /** Transient leva folder: each knob writes into `target` and never re-renders React. */
 const transient = (schema, target) =>
   Object.fromEntries(Object.entries(schema).map(([k, c]) => [k, { ...c, onChange: (v) => (target[k] = v) }]));
 
 export default function Harness() {
   const router = useRouter();
-  const [index, setIndex] = useState(() => {
-    const v = parseInt(readParam("v"), 10);
-    return v >= 1 && v <= VARIANTS.length ? v - 1 : 0;
-  });
+  // Spotlight, every load: the pointer model isn't kept in the URL (a saved config still restores its own)
+  const [index, setIndex] = useState(0);
   const palettes = useRef(structuredClone(PRESETS));
   const look = useRef(null);
   if (!look.current) {
@@ -56,7 +51,7 @@ export default function Harness() {
     look.current = { shape, ...palettes.current[shape], seed: 1, pixelSize: 4, snap: true, level: -0.65, drift: 0.05 };
   }
   const knobs = useRef(null);
-  knobs.current ??= { travel: defaultsOf(TRAVEL), tunnel: defaultsOf(TUNNEL) };
+  knobs.current ??= { travel: defaultsOf(TRAVEL), tunnel: defaultsOf(TUNNEL), lane: defaultsOf(LANE), dot: defaultsOf(DOT), axis: null };
   const travel = useRef(null);
   travel.current ??= createTravel();
   const axis = useRef(null);
@@ -100,6 +95,8 @@ export default function Harness() {
       palettes: structuredClone(palettes.current),
       pointer: { ...paramsRef.current },
       axis: pick(axisKnobsRef.current, AXIS),
+      lane: { ...knobs.current.lane },
+      dot: { ...knobs.current.dot },
       travel: { ...knobs.current.travel },
       tunnel: { ...knobs.current.tunnel },
     }),
@@ -132,6 +129,22 @@ export default function Harness() {
   }, [snapshot, say]);
 
   // ---------- leva ----------
+  // The pointer model, first in the panel (order -1 sorts it above every folder).
+  const [, setPointer] = useControls(() => ({
+    pointer: {
+      value: VARIANTS[0].name,
+      options: VARIANTS.map((v) => v.name),
+      order: -1,
+      onChange: (name, _path, { initial }) => {
+        if (initial) return;
+        const i = VARIANTS.findIndex((v) => v.name === name);
+        if (i >= 0) setIndex(i);
+      },
+    },
+  }));
+  // keys 1–4 and saved configs switch it too: the select always shows the one in use
+  useEffect(() => setPointer({ pointer: VARIANTS[index].name }), [index, setPointer]);
+
   const setLookRef = useRef(null);
   const [, setLook] = useControls("Look", () => ({
     shape: {
@@ -175,6 +188,15 @@ export default function Harness() {
     "copy axis": button(() => copyConfig("Axis", pick(axisKnobsRef.current, AXIS))),
   }));
   axisKnobsRef.current = axisKnobs;
+  knobs.current.axis = axisKnobs; // the field reads the axis's size, so the lane grows with it
+  const [, setDot] = useControls("Dot", () => ({
+    ...transient(DOT, knobs.current.dot),
+    "copy dot": button(() => copyConfig("Dot", { ...knobs.current.dot })),
+  }));
+  const [, setLane] = useControls("Lane", () => ({
+    ...transient(LANE, knobs.current.lane),
+    "copy lane": button(() => copyConfig("Lane", { ...knobs.current.lane })),
+  }));
   const [, setTravel] = useControls("Travel", () => ({
     ...transient(TRAVEL, knobs.current.travel),
     "copy travel": button(() => copyConfig("Travel", { ...knobs.current.travel })),
@@ -188,9 +210,7 @@ export default function Harness() {
   const pendingPointer = useRef(null);
   const setVariantRef = useRef(null);
   const select = useCallback((i) => {
-    if (i < 0 || i >= VARIANTS.length) return;
-    setIndex(i);
-    writeParam("v", i + 1);
+    if (i >= 0 && i < VARIANTS.length) setIndex(i);
   }, []);
   const apply = useCallback(
     (config) => {
@@ -202,6 +222,8 @@ export default function Harness() {
         writeParam("shape", look.current.shape);
       }
       if (config.axis) setAxis(pick(config.axis, AXIS));
+      if (config.lane) setLane(pick(config.lane, LANE));
+      if (config.dot) setDot(pick(config.dot, DOT));
       if (config.travel) setTravel(pick(config.travel, TRAVEL));
       if (config.tunnel) setTunnel(pick(config.tunnel, TUNNEL));
       const i = VARIANTS.findIndex((v) => v.name === config.variant);
@@ -210,7 +232,7 @@ export default function Harness() {
         select(i);
       } else if (config.pointer) setVariantRef.current?.(config.pointer);
     },
-    [setLook, setAxis, setTravel, setTunnel, select],
+    [setLook, setAxis, setLane, setDot, setTravel, setTunnel, select],
   );
 
   // Back from an era page: pick up where the trip left off.
@@ -242,16 +264,36 @@ export default function Harness() {
     [router, snapshot],
   );
 
+  // Where the texts that float on the field sit (the how-to line, the name), for the field's clearings
+  // under them: on resize, font load, or a copy change.
+  const name = useRef(null);
+  useEffect(() => {
+    const els = [axis.current?.hintEl(), name.current].filter(Boolean);
+    const measure = () => {
+      knobs.current.boxes = els.map((el) => {
+        const r = el.getBoundingClientRect();
+        return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width / 2, h: r.height / 2 };
+      });
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    els.forEach((el) => ro.observe(el));
+    window.addEventListener("resize", measure);
+    document.fonts?.ready.then(measure);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, []);
+
+  // What the lane must clear around the axis (axis px above / below the line), measured by the axis.
+  const onFit = useCallback((fit) => (knobs.current.laneFit = fit), []);
+
   const movingRef = useRef(false);
-  const onFrame = useCallback((t) => {
-    const k = knobs.current.travel;
-    let zoom = 1;
-    let opacity = 1;
-    if (t.phase === "dive") {
-      zoom = k.fov / Math.max(t.cam, 1);
-      opacity = 1 - smoothstep(1, 2.6, zoom);
-    } else if (t.phase === "arrived" || t.phase === "hold") opacity = 0;
+  const onFrame = useCallback((t, light) => {
+    const { zoom, opacity } = axisView(t, knobs.current.travel);
     axis.current?.setCamera(zoom, opacity);
+    axis.current?.light(light);
     const busy = t.phase !== "idle";
     if (busy !== movingRef.current) {
       movingRef.current = busy;
@@ -259,20 +301,13 @@ export default function Harness() {
     }
   }, []);
 
-  const onTap = useCallback(() => setLookRef.current?.({ seed: newSeed() }), []);
-
-  // ---------- keyboard: the picker ----------
+  // ---------- keyboard: 1–4 pick the pointer model; the arrows belong to the axis ----------
   useEffect(() => {
     const onKey = (e) => {
       if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable) return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
-      // The axis owns the arrows while it has focus (React listens on the document too, so stopPropagation can't).
-      if (e.target.closest?.(".hd-axis")) return;
       const n = parseInt(e.key, 10);
-      const i = indexRef.current;
       if (n >= 1 && n <= VARIANTS.length) select(n - 1);
-      else if (e.key === "ArrowRight") select((i + 1) % VARIANTS.length);
-      else if (e.key === "ArrowLeft") select((i - 1 + VARIANTS.length) % VARIANTS.length);
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
@@ -290,14 +325,14 @@ export default function Harness() {
         onCopy={copyConfig}
       />
 
-      <Axis ref={axis} knobs={axisKnobs} start={2022} disabled={moving} onTravel={onTravel} onTap={onTap} />
+      <Name ref={name} hidden={moving} knobs={knobs.current.dot} />
+      <Axis ref={axis} knobs={axisKnobs} start={2022} disabled={moving} onTravel={onTravel} onFit={onFit} />
 
-      <Picker names={VARIANTS.map((v) => v.name)} current={index} onSelect={select} />
       <Rail saved={saved} onApply={(entry) => (apply(entry.config), say("Applied"))} />
-      {/* On a phone the panel starts collapsed, below the picker instead of under it. */}
+      {/* On a phone the panel starts collapsed, under the name. */}
       <Leva
         collapsed={window.innerWidth < 640}
-        titleBar={window.innerWidth < 900 ? { position: { x: 0, y: 56 } } : true}
+        titleBar={window.innerWidth <= 640 ? { position: { x: 0, y: 162 } } : true}
       />
       <div className="proto-toast" data-show={toast ? "" : undefined} role="status">
         {toast ?? ""}
@@ -342,49 +377,6 @@ function Rail({ saved, onApply }) {
           </button>
         );
       })}
-    </nav>
-  );
-}
-
-function Picker({ names, current, onSelect }) {
-  const highlight = useRef(null);
-  const items = useRef([]);
-  const [ready, setReady] = useState(false);
-
-  const move = useCallback(() => {
-    const el = items.current[current];
-    if (!el || !highlight.current) return;
-    highlight.current.style.width = `${el.offsetWidth}px`;
-    highlight.current.style.transform = `translateX(${el.offsetLeft}px)`;
-  }, [current]);
-
-  useLayoutEffect(move, [move]);
-  useEffect(() => {
-    window.addEventListener("resize", move);
-    return () => window.removeEventListener("resize", move);
-  }, [move]);
-  // The slide turns on only after first paint, so load doesn't animate.
-  useEffect(() => {
-    const id = requestAnimationFrame(() => requestAnimationFrame(() => setReady(true)));
-    return () => cancelAnimationFrame(id);
-  }, []);
-
-  return (
-    <nav className="proto-picker" data-position="top" data-ready={ready ? "" : undefined} aria-label="Prototype variants">
-      <span ref={highlight} className="proto-picker-highlight" aria-hidden="true" />
-      {names.map((name, i) => (
-        <button
-          key={name}
-          ref={(el) => (items.current[i] = el)}
-          type="button"
-          className="proto-picker-item"
-          data-active={i === current ? "" : undefined}
-          aria-current={i === current ? "true" : undefined}
-          onClick={() => onSelect(i)}
-        >
-          {name}
-        </button>
-      ))}
     </nav>
   );
 }

@@ -1,0 +1,94 @@
+{
+  "variant": "Wake",
+  "look": {
+    "shape": "square",
+    "ink": "#617c64",
+    "background": "#181818",
+    "seed": 67870,
+    "pixelSize": 4,
+    "snap": false,
+    "level": -0.07999999999999996,
+    "drift": 0.11
+  },
+  "palettes": {
+    "square": {
+      "ink": "#617c64",
+      "background": "#181818"
+    },
+    "circle": {
+      "ink": "#55ffa7",
+      "background": "#001d1d"
+    },
+    "triangle": {
+      "ink": "#5ab0ff",
+      "background": "#0d1021"
+    },
+    "diamond": {
+      "ink": "#f6cf3e",
+      "background": "#080603"
+    }
+  },
+  "pointer": {
+    "wakeSpacing": 31,
+    "wakeSpeed": 220,
+    "wakeWidth": 48,
+    "wakeLife": 1.1,
+    "wakeReach": 170,
+    "wakeFullAt": 1400,
+    "wakeStrength": 1
+  },
+  "axis": {
+    "mode": "loop",
+    "gap": 2,
+    "yearPx": 202,
+    "size": 2,
+    "friction": 500,
+    "snap": "era",
+    "stiffness": 260,
+    "follow": true
+  },
+  "lane": {
+    "on": false,
+    "level": -0.38,
+    "height": 81,
+    "feather": 116,
+    "sides": false,
+    "calm": 0.25
+  },
+  "travel": {
+    "goToPage": true,
+    "speed": 0.5,
+    "hole": 90,
+    "open": 450,
+    "overlap": 0.55,
+    "approach": 750,
+    "fov": 900,
+    "dotZoom": 0.37,
+    "travel": 5150,
+    "topSpeed": 7000,
+    "accel": 0.25,
+    "endSpeed": 0.6799999999999999,
+    "arrive": 700,
+    "arriveMode": "light",
+    "hold": 350
+  },
+  "tunnel": {
+    "tubeSnap": false,
+    "depthDark": 0.61,
+    "rim": 0.6,
+    "rimWidth": 18,
+    "rib": 260,
+    "ribSharp": 4,
+    "folds": 6,
+    "twist": 1.5,
+    "bend": 120,
+    "bendDepth": 1500,
+    "grain": 0.38,
+    "lamps": 0.12,
+    "lampGlow": 0.9,
+    "fog": 2090,
+    "near": 120,
+    "wall": 1,
+    "level": -0.05
+  }
+}

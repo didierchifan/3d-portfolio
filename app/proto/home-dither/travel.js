@@ -117,6 +117,15 @@ export function stepTravel(s, k, dt, reduced = false) {
 
 export const travelling = (s) => s.phase !== "idle";
 
+/** The axis during a trip: it rides the plane toward the camera and is gone before the mouth. */
+export function axisView(s, k) {
+  if (s.phase === "dive") {
+    const zoom = k.fov / Math.max(s.cam, 1);
+    return { zoom, opacity: 1 - smoothstep(1, 2.6, zoom) };
+  }
+  return { zoom: 1, opacity: s.phase === "arrived" || s.phase === "hold" ? 0 : 1 };
+}
+
 /** mulberry32: every random thing the field and the tube draw comes from the seed. */
 export function seeded(seed) {
   let a = seed >>> 0;

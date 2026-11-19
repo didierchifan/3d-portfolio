@@ -2,7 +2,7 @@
 // PROTOTYPE — the homepage's time axis: the real axis's eras and look, centred on the screen, endless.
 // Drag anywhere (or scroll) to slide it under the needle; let go and it coasts, then springs onto an
 // era. Tap an era to travel there. Positions are in "axis years"; in loop mode the eras repeat.
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { STATIONS } from "@/app/components/time-travel/stations";
 
 const ERAS = STATIONS.filter((s) => !s.range);
@@ -15,10 +15,32 @@ export const AXIS = {
   gap: { value: 2, min: 1, max: 8, step: 1, label: "loop gap (yrs)" },
   yearPx: { value: 160, min: 60, max: 360, step: 1, label: "year (px)" },
   size: { value: 1.2, min: 0.8, max: 2, step: 0.05, label: "size" },
+  text: { value: 12, min: 9, max: 18, step: 1, label: "text (px)" },
+  // on touch screens titles, years and the explanation are this size on screen (whatever the axis's size)
+  phoneText: { value: 20, min: 12, max: 28, step: 1, label: "phone text (px)" },
+  needle: { value: 18, min: 6, max: 60, step: 1, label: "needle (px)" },
   friction: { value: 350, min: 80, max: 1500, step: 10, label: "coast (ms)" },
   snap: { value: "era", options: { era: "era", year: "year", off: "off" }, label: "snap to" },
   stiffness: { value: 140, min: 20, max: 500, step: 5, label: "snap spring" },
   follow: { value: true, label: "flies with cam" },
+};
+
+/**
+ * The lane: along the axis the field runs at its own, lower level so the years and titles read clear of
+ * the dots. It always covers what the axis shows (the title above, the explanation below, measured);
+ * `height` is a minimum. Heights are axis px (they grow with the axis's size); it rides the plane and
+ * fades with the axis.
+ */
+export const LANE = {
+  on: { value: true, label: "on" },
+  level: { value: -1.05, min: -1.6, max: 0.2, step: 0.01, label: "lane level" },
+  height: { value: 56, min: 0, max: 240, step: 1, label: "height (px)" },
+  feather: { value: 90, min: 0, max: 240, step: 1, label: "feather (px)" },
+  sides: { value: true, label: "fade at sides" },
+  calm: { value: 0.8, min: 0, max: 1, step: 0.05, label: "calm pointer" },
+  // the same clearing, in screen space, under the texts that float on the field: the how-to line, the name
+  hint: { value: true, label: "under texts" },
+  hintFeather: { value: 64, min: 0, max: 160, step: 1, label: "texts feather" },
 };
 
 const mod = (a, n) => ((a % n) + n) % n;
@@ -38,12 +60,25 @@ export function camel(text) {
     })
     .join("");
 }
-const NAMES = new Map(ERAS.map((s) => [s.path, { title: camel(s.title), short: camel(s.short) }]));
-const nameOf = (s, full) => NAMES.get(s.path)[full ? "title" : "short"];
+/** One name per era, whether or not it's at the needle: the short one, camelCased. */
+const NAMES = new Map(ERAS.map((s) => [s.path, camel(s.short)]));
+const nameOf = (s) => NAMES.get(s.path);
 
-/** JetBrains Mono at 13px: every glyph advances 0.6em, plus the title's padding. */
-const textWidth = (text) => 4 + [...text].length * 13 * 0.6;
-const OFFSET = 10, ARROW = 15, GAP = 8;
+/**
+ * What the era at the needle says about itself, under its year. Placeholder copy, written from each
+ * page's own description; rewrite freely. Keep each to one sentence (it has room for two lines).
+ */
+const ABOUT = {
+  "/architecture": "Two albums of drawings from my architecture master’s.",
+  "/teaching": "Teaching the first-year studio at UAUIM Bucharest, and starting my PhD.",
+  "/pingpong": "A hexagonal table for up to six players, winner at Romanian Design Week.",
+  "/punctoranj": "My architecture studio, and its website, live.",
+  "/": "A room in 3D, built with WebGL, to play with in the browser.",
+  "/dj": "Behind the decks for the first time. The page is coming soon.",
+  "/present": "The websites I’ve built most recently.",
+};
+
+const GAP = 24; // the least room between two titles, so neighbours never read as one phrase
 
 /** Era instances with a position in [lo, hi]. */
 function instancesIn(lo, hi, mode, period) {
@@ -68,41 +103,55 @@ function nearest(pos, mode, period) {
   return pool.reduce((best, i) => (Math.abs(i.pos - pos) < Math.abs(best.pos - pos) ? i : best), pool[0]);
 }
 
-/** The real axis's title rule, around whichever era sits at the needle: titles read toward it, else away, else hide. */
-function placeTitles(instances, now, ref, ppy) {
-  const dirs = {};
+/**
+ * Titles sit centred over their eras. The era at the needle always shows; then, walking outward on
+ * each side, a title that would touch the one before it hides.
+ */
+function placeTitles(instances, now, ref, ppy, size) {
+  // JetBrains Mono: every glyph advances 0.6em, plus the title's 2px side padding
+  const half = (i) => (4 + [...nameOf(i.s)].length * size * 0.6) / 2;
+  const show = {};
   const x = (i) => (i.pos - ref) * ppy;
   const others = instances.filter((i) => i !== now);
   const future = others.filter((i) => i.pos > ref).sort((a, b) => a.pos - b.pos);
   const past = others.filter((i) => i.pos < ref).sort((a, b) => b.pos - a.pos);
 
-  let tight = false;
-  let edge = 0;
+  let reach = 0;
   if (now) {
-    tight = !!future[0] && textWidth(nameOf(now.s, true)) + GAP > x(future[0]);
-    edge = OFFSET + textWidth(nameOf(now.s, !tight));
+    show[now.key] = true;
+    reach = half(now);
   }
+  let edge = reach;
   for (const i of future) {
-    const w = textWidth(nameOf(i.s));
     const at = x(i);
-    if (at - OFFSET - w >= edge + GAP) [dirs[i.key], edge] = ["in", at + 5];
-    else if (at + OFFSET >= edge + GAP) [dirs[i.key], edge] = ["out", at + OFFSET + w + ARROW];
-    else dirs[i.key] = "none";
+    if (at - half(i) >= edge + GAP) [show[i.key], edge] = [true, at + half(i)];
   }
-  edge = 0;
+  edge = -reach;
   for (const i of past) {
-    const w = textWidth(nameOf(i.s));
     const at = x(i);
-    if (at + OFFSET + w <= edge - GAP) [dirs[i.key], edge] = ["in", at - 5];
-    else if (at - OFFSET <= edge - GAP) [dirs[i.key], edge] = ["out", at - OFFSET - w - ARROW];
-    else dirs[i.key] = "none";
+    if (at + half(i) <= edge - GAP) [show[i.key], edge] = [true, at - half(i)];
   }
-  return { dirs, tight };
+  return show;
 }
 
-const Axis = forwardRef(function Axis({ knobs, start = MAX, disabled = false, onTravel, onTap }, ref) {
+/** Phones and tablets: no hover, a finger for a pointer. They get bigger text and buttons for the keys. */
+const TOUCH = "(hover: none) and (pointer: coarse)";
+
+const Axis = forwardRef(function Axis({ knobs, start = MAX, disabled = false, onTravel, onFit }, ref) {
+  // client-only (the harness loads without SSR), so the first render already knows
+  const [touch, setTouch] = useState(() => window.matchMedia(TOUCH).matches);
+  useEffect(() => {
+    const mq = window.matchMedia(TOUCH);
+    const on = () => setTouch(mq.matches);
+    mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, []);
+  // sizes in axis px: on a phone, whatever makes them phoneText on screen once the axis is scaled
+  const textPx = touch ? knobs.phoneText / knobs.size : knobs.text;
+  const aboutPx = touch ? knobs.phoneText / knobs.size : 10;
   const root = useRef(null);
   const track = useRef(null);
+  const hint = useRef(null);
   const period = MAX - MIN + knobs.gap;
   const ppy = knobs.yearPx;
   const k = useRef(knobs);
@@ -116,6 +165,10 @@ const Axis = forwardRef(function Axis({ knobs, start = MAX, disabled = false, on
   disabledRef.current = disabled;
 
   const scale = () => k.current.size;
+  // for light(): the axis's scale right now (it grows during a dive), what was last drawn, and which eras are lit
+  const camScale = useRef(knobs.size);
+  const drawn = useRef({ eras: [], textPx: 12, needle: 18, ppy: knobs.yearPx });
+  const lit = useRef(new Set());
   const halfYears = () => Math.ceil(window.innerWidth / 2 / (ppy * scale())) + 2;
 
   const snapTarget = useCallback((pos) => {
@@ -139,10 +192,39 @@ const Axis = forwardRef(function Axis({ knobs, start = MAX, disabled = false, on
       setCamera(zoom, opacity) {
         const el = root.current;
         if (!el) return;
-        el.style.transform = `translateY(-50%) scale(${(k.current.follow ? zoom : 1) * scale()})`;
+        camScale.current = (k.current.follow ? zoom : 1) * scale();
+        el.style.transform = `translateY(-50%) scale(${camScale.current})`;
         el.style.opacity = String(opacity);
       },
+      /**
+       * A light on the field (the Spotlight variant's; null for the rest), in centred CSS px, y up:
+       * every era whose title-and-year block it reaches takes the hover look. Called every frame, so
+       * it's arithmetic on the eras' positions (no layout reads) and touches the DOM only on change.
+       */
+      light(l) {
+        const el = track.current;
+        if (!el) return;
+        const { eras, textPx, needle, ppy } = drawn.current;
+        const sc = camScale.current;
+        const reach = (needle / 2 + 4 + textPx) * sc; // the axis line (y 0) to the title's top / the year's bottom
+        const next = new Set();
+        if (l && l.presence > 0.5) {
+          for (const i of eras) {
+            const title = 4 + [...nameOf(i.s)].length * textPx * 0.6;
+            const year = 8 + 4 * textPx * 0.6;
+            const dx = Math.max(Math.abs(l.x - (i.pos - m.current.pos) * ppy * sc) - (Math.max(title, year) / 2) * sc, 0);
+            const dy = Math.max(Math.abs(l.y) - reach, 0);
+            if (dx * dx + dy * dy <= l.r * l.r) next.add(i.key);
+          }
+        }
+        const at = (key) => el.querySelector(`[data-era="${CSS.escape(key)}"]`);
+        for (const key of lit.current) if (!next.has(key)) at(key)?.removeAttribute("data-lit");
+        for (const key of next) if (!lit.current.has(key)) at(key)?.setAttribute("data-lit", "");
+        lit.current = next;
+      },
       getNow: () => nearest(m.current.pos, k.current.mode, MAX - MIN + k.current.gap),
+      /** The how-to line, so the field can clear the dots under it. */
+      hintEl: () => hint.current,
     }),
     [],
   );
@@ -197,11 +279,13 @@ const Axis = forwardRef(function Axis({ knobs, start = MAX, disabled = false, on
     return () => cancelAnimationFrame(raf);
   }, [ppy, snapTarget]);
 
-  // Drag anywhere on the page (not on harness chrome). A press that never moves is a tap.
+  // Drag anywhere on the page (not on harness chrome). A press that never moves is a tap: on an era
+  // it travels, on the axis it glides there, and anywhere else it does nothing.
   useEffect(() => {
     const surface = root.current?.parentElement;
     if (!surface) return;
-    const chrome = (t) => t.closest?.(".proto-picker, .proto-rail, .proto-toast, [class*='leva-']");
+    // Presses on harness chrome and on real buttons aren't drags (capturing them would swallow the click).
+    const chrome = (t) => t.closest?.(".proto-rail, .proto-toast, [class*='leva-'], button");
     const down = (e) => {
       if (disabledRef.current || e.button !== 0 || chrome(e.target)) return;
       const s = m.current;
@@ -239,7 +323,7 @@ const Axis = forwardRef(function Axis({ knobs, start = MAX, disabled = false, on
           const box = root.current.getBoundingClientRect();
           const tapped = s.pos + (e.clientX - (box.left + box.width / 2)) / (ppy * scale());
           glideTo(nearest(tapped, k.current.mode, MAX - MIN + k.current.gap).pos);
-        } else onTap?.();
+        }
         return;
       }
       const [t0, p0] = s.samples[0];
@@ -277,30 +361,65 @@ const Axis = forwardRef(function Axis({ knobs, start = MAX, disabled = false, on
       surface.removeEventListener("wheel", wheel);
       html.style.overscrollBehaviorX = prevOverscroll;
     };
-  }, [ppy, glideTo, snapTarget, onTravel, onTap]);
+  }, [ppy, glideTo, snapTarget, onTravel]);
 
-  const onKeyDown = (e) => {
-    if (disabled || e.metaKey || e.ctrlKey || e.altKey) return;
+  /** Travel to the era at the needle (mid-glide or mid-drag, the nearest one): Enter, Space, the phone's button. */
+  const travelHere = useCallback(() => {
+    if (disabledRef.current) return;
     const s = m.current;
-    const { mode, gap } = k.current;
-    const per = MAX - MIN + gap;
-    const base = s.target ?? s.pos;
-    if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
-      e.preventDefault();
-      e.stopPropagation(); // the picker's arrows stay off while the axis has focus
-      const dir = e.key === "ArrowRight" ? 1 : -1;
+    const n = nearest(s.target ?? s.pos, k.current.mode, MAX - MIN + k.current.gap);
+    if (n) onTravel?.(n, glideTo);
+  }, [glideTo, onTravel]);
+
+  /** Glide to the previous (-1) or next (+1) era: the arrow keys, and the phone's arrow buttons. */
+  const step = useCallback(
+    (dir) => {
+      if (disabledRef.current) return;
+      const s = m.current;
+      const { mode, gap } = k.current;
+      const per = MAX - MIN + gap;
+      const base = s.target ?? s.pos;
       const pool = mode === "endless" ? ERAS.map((x) => ({ pos: x.year })) : instancesIn(base - per, base + per, mode, per);
       const next = pool
         .filter((i) => (dir > 0 ? i.pos > base + 0.01 : i.pos < base - 0.01))
         .sort((a, b) => (a.pos - b.pos) * dir)[0];
       if (next) glideTo(next.pos);
-    } else if (e.key === "Enter" || e.key === " ") {
-      e.preventDefault();
-      e.stopPropagation();
-      const n = nearest(base, mode, per);
-      if (n) onTravel?.(n, glideTo);
-    }
-  };
+    },
+    [glideTo],
+  );
+
+  // Keys, page-wide: ← → step to the previous / next era (held, they keep stepping); Enter or Space
+  // travels to the era at the needle. A field being typed in keeps its keys, and so does a control
+  // reached with Tab; one that only has focus because it was clicked (a picker button) doesn't.
+  useEffect(() => {
+    // Was the focused control focused by a click? (Chrome turns :focus-visible on at the first keypress
+    // after a click, so it can't tell.) Focus that lands right after a pointer press came from it.
+    let pressedAt = -Infinity;
+    let clicked = false;
+    const onPress = () => (pressedAt = performance.now());
+    const onFocus = () => (clicked = performance.now() - pressedAt < 600);
+    const onKey = (e) => {
+      if (disabledRef.current || e.metaKey || e.ctrlKey || e.altKey) return;
+      const t = e.target;
+      if (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable) return;
+      if (t !== document.body && t !== root.current && !clicked) return;
+      if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+        e.preventDefault();
+        step(e.key === "ArrowRight" ? 1 : -1);
+      } else if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault(); // a clicked button that still holds focus doesn't fire again
+        if (!e.repeat) travelHere();
+      }
+    };
+    document.addEventListener("pointerdown", onPress, true);
+    document.addEventListener("focusin", onFocus, true);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onPress, true);
+      document.removeEventListener("focusin", onFocus, true);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [step, travelHere]);
 
   // What to draw: the years and eras within reach of the screen, laid out around the needle's era.
   const { anchor, now } = view;
@@ -315,10 +434,34 @@ const Axis = forwardRef(function Axis({ knobs, start = MAX, disabled = false, on
     }
     const eras = instancesIn(lo, hi, knobs.mode, period);
     const nowEra = eras.find((i) => i.key === now) ?? null;
-    const placed = placeTitles(eras, nowEra, nowEra ? nowEra.pos : m.current.pos, ppy);
+    const placed = placeTitles(eras, nowEra, nowEra ? nowEra.pos : m.current.pos, ppy, textPx);
+    // a new era element starts unlit: light() relights it next frame if the light is on it
+    lit.current = new Set([...lit.current].filter((key) => eras.some((i) => i.key === key)));
     return { ticks, eras, placed, nowEra };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [anchor, now, knobs.mode, knobs.gap, knobs.yearPx, knobs.size]);
+  }, [anchor, now, knobs.mode, knobs.gap, knobs.yearPx, knobs.size, textPx]);
+  drawn.current = { eras, textPx, needle: knobs.needle, ppy };
+
+  // What the lane has to clear, in axis px from the line: the needle's title above, its year and
+  // explanation below. Measured, so it holds for any text size and any explanation's line count.
+  useLayoutEffect(() => {
+    const el = root.current;
+    if (!el || !onFit) return;
+    const measure = () => {
+      const scale = el.getBoundingClientRect().height / el.offsetHeight; // the axis's current transform
+      const base = el.querySelector(".hd-axis__base")?.getBoundingClientRect();
+      if (!base || !scale) return;
+      const line = (base.top + base.bottom) / 2;
+      const era = el.querySelector('.hd-era[data-side="now"]');
+      const top = era?.querySelector(".hd-era__title").getBoundingClientRect().top ?? line;
+      const bottoms = [era?.querySelector(".hd-era__year"), el.querySelector(".hd-axis__about")].map((n) => n?.getBoundingClientRect().bottom ?? line);
+      onFit({ above: (line - top) / scale, below: (Math.max(...bottoms) - line) / scale });
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    document.fonts?.ready.then(measure);
+    return () => window.removeEventListener("resize", measure);
+  }, [now, textPx, aboutPx, knobs.needle, knobs.size, onFit]);
 
   const x = (pos) => `${(pos - anchor) * ppy}px`;
   const lo = ticks[0]?.y ?? anchor;
@@ -333,8 +476,14 @@ const Axis = forwardRef(function Axis({ knobs, start = MAX, disabled = false, on
         aria-roledescription="timeline"
         aria-label="Timeline. Drag, or use the arrow keys, to move between eras; Enter travels."
         tabIndex={disabled ? -1 : 0}
-        onKeyDown={onKeyDown}
-        style={{ "--hd-ppy": `${ppy}px`, transform: `translateY(-50%) scale(${knobs.size})` }}
+        style={{
+          "--hd-ppy": `${ppy}px`,
+          "--hd-text": `${textPx}px`,
+          "--hd-about-text": `${aboutPx}px`,
+          "--hd-needle": `${knobs.needle}px`,
+          "--hd-size": knobs.size,
+          transform: `translateY(-50%) scale(${knobs.size})`,
+        }}
       >
         <div ref={track} className="hd-axis__track">
           <span className="hd-axis__base" style={{ left: x(lo), width: `${(hi - lo) * ppy}px` }} />
@@ -351,14 +500,11 @@ const Axis = forwardRef(function Axis({ knobs, start = MAX, disabled = false, on
                 className="hd-era"
                 data-era={i.key}
                 data-side={side}
-                data-dir={placed.dirs[i.key]}
+                data-hidden={placed[i.key] ? undefined : ""}
                 style={{ left: x(i.pos) }}
                 aria-hidden="true"
               >
-                <span className="hd-era__title">
-                  <span className="hd-era__arrow">{side === "past" ? "←" : "→"}</span>
-                  {nameOf(i.s, side === "now" && !placed.tight)}
-                </span>
+                <span className="hd-era__title">{nameOf(i.s)}</span>
                 <span className="hd-era__dot" />
                 <span className="hd-era__year">{i.s.year}</span>
               </div>
@@ -366,12 +512,67 @@ const Axis = forwardRef(function Axis({ knobs, start = MAX, disabled = false, on
           })}
         </div>
         <span className="hd-axis__needle" aria-hidden="true" />
+        {/* under the needle's year: what that era was. Keyed, so each new era fades in. */}
+        {nowEra && ABOUT[nowEra.s.path] && (
+          <p key={nowEra.s.path} className="hd-axis__about" aria-hidden="true">
+            {ABOUT[nowEra.s.path]}
+          </p>
+        )}
       </div>
       <p className="hd-sr" aria-live="polite">
-        {nowEra ? `${nowEra.s.year}, ${nowEra.s.title}` : ""}
+        {nowEra ? `${nowEra.s.year}, ${nowEra.s.title}. ${ABOUT[nowEra.s.path] ?? ""}` : ""}
       </p>
+      {/* Sentence case in the source; the CSS sets it in capitals. A phone has no keys, so it gets its own copy. */}
+      <p ref={hint} className="hd-hint" data-hidden={disabled ? "" : undefined}>
+        <span className="hd-hint__keys">
+          <span>Drag, scroll or use the arrow keys</span>
+          <span>Click or Enter to travel</span>
+        </span>
+        <span className="hd-hint__touch">
+          <span>Drag to move</span>
+          <span>Tap an era to travel</span>
+        </span>
+      </p>
+      {/* Phones only: no keys there, so the keys become thumb-sized buttons. ← → in the bottom corners
+          step between eras; travel sits on top of →, where the thumb already is. */}
+      <button type="button" className="hd-btn" data-at="prev" disabled={disabled} aria-label="Previous era" onClick={() => step(-1)}>
+        <Icon>
+          <path d="m12 19-7-7 7-7" />
+          <path d="M19 12H5" />
+        </Icon>
+      </button>
+      <button type="button" className="hd-btn" data-at="next" disabled={disabled} aria-label="Next era" onClick={() => step(1)}>
+        <Icon>
+          <path d="M5 12h14" />
+          <path d="m12 5 7 7-7 7" />
+        </Icon>
+      </button>
+      <button
+        type="button"
+        className="hd-btn"
+        data-at="go"
+        disabled={disabled}
+        aria-label={nowEra ? `Travel to ${nowEra.s.title}, ${nowEra.s.year}` : "Travel to the era at the needle"}
+        onClick={travelHere}
+      >
+        {/* an arrow dropping into the hole the trip falls through */}
+        <Icon>
+          <path d="M12 3v10.5" />
+          <path d="m7.5 9 4.5 4.5L16.5 9" />
+          <ellipse cx="12" cy="19" rx="8" ry="2.5" />
+        </Icon>
+      </button>
     </>
   );
 });
+
+/** 22px line icon on a 24 grid, 2px round strokes. */
+function Icon({ children }) {
+  return (
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {children}
+    </svg>
+  );
+}
 
 export default Axis;

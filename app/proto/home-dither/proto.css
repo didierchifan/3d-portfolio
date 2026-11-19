@@ -30,19 +30,29 @@
   pointer-events: none;
 }
 
-/* ---------- the axis: the real one's metrics, centred on the screen, endless ---------- */
+/* ---------- the axis: centred on the screen, endless ----------
+   Everything hangs from one line through the box's middle: the needle is centred on it, titles sit
+   centred above, years centred below, both one size (--hd-text), --hd-off clear of the line. */
 
 .hd-axis {
+  --hd-text: 12px;
+  --hd-needle: 18px;
+  --hd-off: calc(var(--hd-needle) / 2 + 4px);
+  --hd-about-text: 10px;
+  /* room under the year for the era's explanation: up to three lines, plus its gap */
+  --hd-about: calc(var(--hd-about-text) * 4.5 + 12px);
   position: fixed;
   left: 0;
   right: 0;
   top: 50%;
   z-index: 1;
-  height: 52px;
+  /* Tall enough for the title, the year and the explanation (the mask clips anything outside the box);
+     symmetric, so the line stays on the screen's centre. */
+  height: calc(2 * (var(--hd-off) + var(--hd-text) + 8px + var(--hd-about)));
   transform: translateY(-50%);
   transform-origin: 50% 50%;
   color: #fff;
-  font-size: 12px;
+  font-size: var(--hd-text);
   line-height: 1;
   font-variant-numeric: tabular-nums;
   outline: none;
@@ -56,8 +66,8 @@
   position: absolute;
   left: calc(50% - 180px);
   width: 360px;
-  top: -8px;
-  bottom: -6px;
+  top: 0;
+  bottom: 0;
   border: 1px solid rgba(255, 255, 255, 0.5);
   border-radius: 10px;
 }
@@ -65,15 +75,15 @@
 .hd-axis__track {
   position: absolute;
   left: 50%;
+  top: 0;
   bottom: 0;
   width: 0;
-  height: 52px;
   will-change: transform;
 }
 
 .hd-axis__base {
   position: absolute;
-  bottom: 22px;
+  top: calc(50% - 0.5px);
   height: 1px;
   background: currentColor;
   opacity: 0.32;
@@ -90,9 +100,10 @@
   background: repeating-linear-gradient(to right, currentColor 0 1px, transparent 1px calc(var(--hd-ppy) / 4));
 }
 
+/* each year: a tick hanging from the line, and (unless an era owns it) its number below */
 .hd-axis__year {
   position: absolute;
-  bottom: 15px;
+  top: 50%;
   width: 1px;
   height: 7px;
   background: currentColor;
@@ -102,122 +113,305 @@
 .hd-axis__label {
   position: absolute;
   left: 0;
-  top: 9px;
+  top: var(--hd-off);
   transform: translateX(-50%);
-  font-size: 10px;
 }
 
 .hd-era {
   position: absolute;
+  top: 0;
   bottom: 0;
   width: 0;
-  height: 52px;
 }
 
-/* Titles read toward the needle (the past rightwards, the future leftwards), else away from it, else hide. */
+/* Centred over the era; the padding is hit area, so the text itself sits --hd-off above the line. */
 .hd-era__title {
   position: absolute;
-  bottom: 28px;
+  bottom: calc(50% + var(--hd-off) - 6px);
   left: 0;
   padding: 6px 2px;
   white-space: nowrap;
-  font-size: 13px;
   font-weight: 500;
   opacity: 0.55;
   cursor: pointer;
-  transform: translateX(10px);
+  transform: translateX(-50%);
   transition:
-    transform 300ms cubic-bezier(0.65, 0, 0.35, 1),
-    opacity 150ms ease;
-}
-
-.hd-era[data-side="future"] .hd-era__title,
-.hd-era[data-side="past"][data-dir="out"] .hd-era__title {
-  transform: translateX(calc(-100% - 10px));
-}
-
-.hd-era[data-side="future"][data-dir="out"] .hd-era__title {
-  transform: translateX(10px);
-}
-
-.hd-era[data-dir="none"] .hd-era__title {
-  visibility: hidden;
+    opacity 150ms ease,
+    visibility 150ms;
 }
 
 .hd-era[data-side="now"] .hd-era__title {
   opacity: 1;
 }
 
-.hd-era__arrow {
-  position: absolute;
-  top: 6px;
-  transition: transform 150ms ease-out;
+/* Under the Spotlight's light (Axis light()): the hover look, title and year, wherever the pointer is.
+   Before the hidden rule, so a title with no room stays hidden. */
+.hd-era[data-lit] .hd-era__title,
+.hd-era[data-lit] .hd-era__year {
+  opacity: 1;
 }
 
-.hd-era[data-side="past"] .hd-era__arrow {
-  right: calc(100% + 2px);
-}
-
-.hd-era[data-side="future"] .hd-era__arrow {
-  left: calc(100% + 2px);
-}
-
-.hd-era[data-side="now"] .hd-era__arrow {
-  display: none;
+/* no room: placeTitles hides it rather than let two titles touch */
+.hd-era[data-hidden] .hd-era__title {
+  visibility: hidden;
+  opacity: 0;
 }
 
 .hd-era__dot {
   position: absolute;
   left: -2.5px;
-  bottom: 20px;
+  top: calc(50% - 2.5px);
   width: 5px;
   height: 5px;
   border-radius: 50%;
   background: currentColor;
 }
 
+/* mirrors the title: centred under the era, its text --hd-off below the line */
 .hd-era__year {
   position: absolute;
   left: 0;
-  bottom: 0;
-  padding: 3px 4px;
+  top: calc(50% + var(--hd-off) - 6px);
+  padding: 6px 4px;
   transform: translateX(-50%);
   white-space: nowrap;
-  font-size: 10px;
   font-weight: 600;
+  opacity: 0.55;
   cursor: pointer;
+  transition: opacity 150ms ease;
+}
+
+/* only the era at the needle is white; the rest sit back with the plain years */
+.hd-era[data-side="now"] .hd-era__year {
+  opacity: 1;
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .hd-era__title:hover {
+  /* hovering either half of an era lights both */
+  .hd-era:hover .hd-era__title,
+  .hd-era:hover .hd-era__year {
     opacity: 1;
-  }
-
-  .hd-era[data-side="past"] .hd-era__title:hover .hd-era__arrow {
-    transform: translateX(-3px);
-  }
-
-  .hd-era[data-side="future"] .hd-era__title:hover .hd-era__arrow {
-    transform: translateX(3px);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .hd-era__title,
-  .hd-era__arrow {
+  .hd-era__year {
     transition: none;
   }
 }
 
-/* the needle: fixed at the centre, in the accent; the hole opens under it */
+/* the needle: fixed at the centre, in the accent, centred on the line; the hole opens under it */
 .hd-axis__needle {
   position: absolute;
   left: 50%;
-  bottom: 16px;
+  top: calc(50% - var(--hd-needle) / 2);
   width: 2px;
-  height: 36px;
+  height: var(--hd-needle);
   margin-left: -1px;
   background: #f97316;
+}
+
+/* ---------- the name: top centre, with punctoranj's logo dot living beside it ----------
+   The dot (dot.js, a port of punctoranj's src/motion/dot.ts) works in the logo's units: it is 6
+   across, hops 10–26 up, leaps 44–52. --u is one unit. It lives in a yard on each side of the word:
+   four faces to tumble along (24) and a gap to the word (14) wide enough that no move touches a
+   letter. Home is the left yard's outer corner. */
+.hd-name {
+  --u: 0.06em; /* UNIT_EM in Name.jsx */
+  --yard: calc(38 * var(--u));
+  position: fixed;
+  top: calc(12px + env(safe-area-inset-top));
+  left: 50%;
+  z-index: 1;
+  margin: 0;
+  /* room above for the leap: the dot tops out about 60 units over the baseline (line-height 1
+     puts the baseline 0.86em down in JetBrains Mono) */
+  padding-top: calc(60 * var(--u) - 0.86em);
+  transform: translateX(-50%);
+  color: #fff;
+  font-size: 40px; /* the dot (6 units of 0.06em) is 14.4px */
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  pointer-events: none;
+  transition: opacity 200ms ease;
+}
+
+.hd-name[data-hidden] {
+  opacity: 0;
+}
+
+/* An empty inline-block: its bottom edge sits on the baseline, like the logo's square on its
+   ground. It takes no room (the yards are the word's padding); dot.js moves it from home. */
+.hd-name__dot {
+  display: inline-block;
+  width: calc(6 * var(--u));
+  height: calc(6 * var(--u));
+  margin-right: calc(-6 * var(--u));
+  background: #f97316;
+  transform-origin: center;
+}
+
+/* the yards; the right one is short by the last letter's tracking, which isn't part of the word */
+.hd-name__word {
+  padding: 0 calc(var(--yard) - 0.1em) 0 var(--yard);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hd-name {
+    transition: none;
+  }
+}
+
+/* how to use it: bottom centre, small capitals, gone while travelling */
+.hd-hint {
+  position: fixed;
+  left: 50%;
+  bottom: calc(24px + env(safe-area-inset-bottom));
+  z-index: 1;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  margin: 0;
+  transform: translateX(-50%);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.5;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-align: center;
+  text-wrap: balance;
+  pointer-events: none;
+  transition: opacity 200ms ease;
+}
+
+.hd-hint[data-hidden] {
+  opacity: 0;
+}
+
+/* one instruction per line */
+.hd-hint__keys,
+.hd-hint__keys > span,
+.hd-hint__touch > span {
+  display: block;
+}
+
+.hd-hint__touch {
+  display: none;
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .hd-hint__keys {
+    display: none;
+  }
+
+  .hd-hint__touch {
+    display: block;
+  }
+}
+
+/* Phones: the keys as buttons. ← and → in the bottom corners (their centres level with the hint's),
+   travel stacked on →. The site's paper grey with ink icons. */
+.hd-btn {
+  --hd-edge: 16px;
+  position: fixed;
+  z-index: 1;
+  display: none;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: #ebe9e4;
+  color: #181818;
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.3),
+    0 6px 16px rgba(0, 0, 0, 0.28);
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    transform 150ms ease-out,
+    opacity 200ms ease;
+}
+
+.hd-btn[data-at="prev"] {
+  left: calc(var(--hd-edge) + env(safe-area-inset-left));
+  bottom: calc(var(--hd-edge) + env(safe-area-inset-bottom));
+}
+
+.hd-btn[data-at="next"] {
+  right: calc(var(--hd-edge) + env(safe-area-inset-right));
+  bottom: calc(var(--hd-edge) + env(safe-area-inset-bottom));
+}
+
+/* on top of →, 8px above it */
+.hd-btn[data-at="go"] {
+  right: calc(var(--hd-edge) + env(safe-area-inset-right));
+  bottom: calc(var(--hd-edge) + 48px + 8px + env(safe-area-inset-bottom));
+}
+
+.hd-btn:active {
+  transform: scale(0.96);
+}
+
+.hd-btn:focus-visible {
+  outline: 2px solid rgba(255, 255, 255, 0.6);
+  outline-offset: 2px;
+}
+
+/* gone with the axis while travelling */
+.hd-btn:disabled {
+  opacity: 0;
+  pointer-events: none;
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .hd-btn {
+    display: grid;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hd-hint,
+  .hd-btn {
+    transition: none;
+  }
+}
+
+/* the era at the needle, in a sentence: plain text under its year */
+.hd-axis__about {
+  position: absolute;
+  left: 50%;
+  top: calc(50% + var(--hd-off) + var(--hd-text) + 12px);
+  width: max-content;
+  max-width: min(44ch, calc((100vw - 32px) / var(--hd-size, 1)));
+  margin: 0;
+  transform: translateX(-50%);
+  font-size: var(--hd-about-text); /* 10px × the axis's 1.2 = 12px on screen; phones set their own */
+  font-weight: 400;
+  line-height: 1.5;
+  color: #fff;
+  text-align: center;
+  text-wrap: balance;
+  pointer-events: none;
+  animation: hd-about-in 200ms ease-out;
+}
+
+@keyframes hd-about-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hd-axis__about {
+    animation: none;
+  }
 }
 
 .hd-sr {
@@ -252,6 +446,17 @@
   font: 12px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   -webkit-font-smoothing: antialiased;
   cursor: default;
+}
+
+/* On a phone the bottom belongs to the hint: the list goes up under the name and leva's bar, and
+   under leva's panel. */
+@media (max-width: 640px) {
+  .proto-rail {
+    top: 220px;
+    bottom: auto;
+    z-index: 999;
+    max-height: 24vh;
+  }
 }
 
 .proto-rail-title {
@@ -322,101 +527,4 @@
   .proto-toast {
     transition: none;
   }
-}
-
-/* The picker — verbatim from the prototype skill's spec. */
-.proto-picker {
-  position: fixed;
-  bottom: 24px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 2147483647;
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  padding: 4px;
-  border-radius: 999px;
-  background: rgba(10, 10, 10, 0.82);
-  -webkit-backdrop-filter: blur(12px) saturate(1.4);
-  backdrop-filter: blur(12px) saturate(1.4);
-  box-shadow:
-    0 0 0 1px rgba(255, 255, 255, 0.08) inset,
-    0 8px 24px rgba(0, 0, 0, 0.24),
-    0 2px 6px rgba(0, 0, 0, 0.12);
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  font-size: 13px;
-  line-height: 1;
-  -webkit-font-smoothing: antialiased;
-  user-select: none;
-  -webkit-user-select: none;
-}
-
-.proto-picker-highlight {
-  position: absolute;
-  top: 4px;
-  left: 0;
-  height: 28px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.12);
-  will-change: transform;
-}
-
-/* The slide is enabled only after first paint (data-ready), so load doesn't animate. */
-.proto-picker[data-ready] .proto-picker-highlight {
-  transition:
-    transform 250ms cubic-bezier(0.23, 1, 0.32, 1),
-    width 250ms cubic-bezier(0.23, 1, 0.32, 1);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .proto-picker[data-ready] .proto-picker-highlight { transition: none; }
-}
-
-.proto-picker-item {
-  position: relative; /* sits above the highlight */
-  display: flex;
-  align-items: center;
-  height: 28px;
-  padding: 0 12px;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  color: rgba(255, 255, 255, 0.55);
-  font: inherit;
-  cursor: pointer;
-  transition: color 150ms ease-out;
-}
-
-.proto-picker-item:hover {
-  color: rgba(255, 255, 255, 0.85);
-}
-
-.proto-picker-item:active {
-  transform: scale(0.97);
-}
-
-.proto-picker-item:focus-visible {
-  outline: 2px solid rgba(255, 255, 255, 0.4);
-  outline-offset: 2px;
-}
-
-.proto-picker-item[data-active] {
-  color: #fff;
-}
-
-.proto-picker-divider {
-  width: 1px;
-  height: 16px;
-  margin: 0 4px;
-  background: rgba(255, 255, 255, 0.12);
-}
-
-.proto-picker-replay {
-  padding: 0 10px;
-  font-size: 14px;
-}
-
-.proto-picker[data-position="top"] {
-  bottom: auto;
-  top: 24px;
 }

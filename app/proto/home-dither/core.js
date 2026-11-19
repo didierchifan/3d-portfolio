@@ -2,7 +2,7 @@
 // The Bayer field from Codrops' "Interactive WebGL Backgrounds" demo, with the click ripples
 // swapped for a pointer model that each variant supplies, and a hole + dithered tube to fall through.
 import * as THREE from "three";
-import { seeded, stepTravel, travelling } from "./travel";
+import { axisView, seeded, stepTravel, travelling } from "./travel";
 
 export const SHAPES = ["square", "circle", "triangle", "diamond"];
 
@@ -29,6 +29,20 @@ uniform vec3  uBg;
 uniform float uLevel;       // ambient field brightness
 uniform float uSnap;        // 1 = fields sampled per 8x8 cell (Codrops' blocky look), 0 = per dot
 uniform vec3  uSeedOff;     // where the seed moves the noise
+
+// the lane along the axis
+uniform float uLane;        // 0..1 how present (0 off; fades with the axis during a trip)
+uniform float uLaneLevel;   // the field's level inside it
+uniform float uLaneUp;      // how far the clear core reaches above the line, CSS px on the plane
+uniform float uLaneDown;    // and below it (further: the year and the explanation hang there)
+uniform float uLaneSoft;    // feather, CSS px
+uniform float uLaneSides;   // 1 = fade out toward the sides with the axis's own mask
+uniform float uLaneCalm;    // share of the pointer's effect the lane takes away
+uniform float uAxisScale;   // the axis's size knob (its mask is in its own, scaled, box)
+#define BOXES 2
+uniform float uHint;          // 0..1 how present the clearings under the floating texts are
+uniform vec4  uBoxes[BOXES];  // their boxes on screen: centre xy, half size zw (centred CSS px, y up; z 0 = none)
+uniform float uHintSoft;      // their feather, CSS px
 
 // the dive
 uniform float uCam;         // camera distance to the plane, CSS px (<= 0 once inside the tube)
@@ -159,8 +173,32 @@ void main() {
   } else {
     vec2 sScreen = s * gz;
     vec2 world = sScreen / zoom; // device px on the plane
-    feed = fbm(world / uResolution.y + uSeedOff.xy, uTime) * 0.5 + uLevel;
-    feed = affect(feed, sScreen / uDpr, frag);
+    // the lane: read from the same (snapped) sample, so its edge dithers in the field's own cells
+    float lane = 0.0;
+    if (uLane > 0.0) {
+      vec2 wc = world / uDpr;
+      float dy = max(wc.y - uLaneUp, -wc.y - uLaneDown); // y is up: below the line is negative
+      lane = 1.0 - smoothstep(0.0, max(uLaneSoft, 1e-3), dy);
+      if (uLaneSides > 0.5) {
+        float u = wc.x / (uResolution.x / uDpr * uAxisScale) + 0.5;
+        lane *= smoothstep(0.0, 0.14, u) * smoothstep(1.0, 0.86, u);
+      }
+      lane *= uLane;
+    }
+    // the hint's clearing stays on the screen (the line doesn't fly with the plane). Fields are read per
+    // cell, so the box grows by half a cell: no cell that touches the text keeps its dots.
+    if (uHint > 0.0) {
+      float pad = mix(0.5, 4.0, uSnap) * uPixelSize / uDpr;
+      for (int i = 0; i < BOXES; ++i) {
+        vec4 b = uBoxes[i];
+        if (b.z <= 0.0) continue;
+        vec2 d = abs(sScreen / uDpr - b.xy) - b.zw;
+        float sd = length(max(d, 0.0)) + min(max(d.x, d.y), 0.0);
+        lane = max(lane, (1.0 - smoothstep(pad, pad + max(uHintSoft, 1e-3), sd)) * uHint);
+      }
+    }
+    float base = fbm(world / uResolution.y + uSeedOff.xy, uTime) * 0.5 + mix(uLevel, uLaneLevel, lane);
+    feed = mix(affect(base, sScreen / uDpr, frag), base, lane * uLaneCalm);
     if (uHoleR > 0.0) feed += uRim * exp(-pow((length(world / uDpr) - uHoleR) / uRimW, 2.0));
   }
 
@@ -200,6 +238,8 @@ export function createDither({ canvas, variant, look, params, knobs, travel, onF
     uLevel: f(-0.65),
     uSnap: f(1),
     uSeedOff: f(new THREE.Vector3()),
+    uLane: f(0), uLaneLevel: f(-1.05), uLaneUp: f(28), uLaneDown: f(28), uLaneSoft: f(90), uLaneSides: f(1), uLaneCalm: f(0.8), uAxisScale: f(1),
+    uHint: f(0), uBoxes: f([new THREE.Vector4(), new THREE.Vector4()]), uHintSoft: f(64),
     uCam: f(900),
     uF: f(900),
     uHoleR: f(0),
@@ -337,12 +377,35 @@ export function createDither({ canvas, variant, look, params, knobs, travel, onF
     u.uTubeSnap.value = t.tubeSnap ? 1 : 0;
     u.uDepthDark.value = t.depthDark;
 
+    const lane = knobs.lane;
+    const scale = knobs.axis?.size ?? 1;
+    const presence = axisView(travel, k).opacity;
+    u.uLane.value = lane.on ? presence : 0;
+    // client px, measured by the harness whenever a text's box changes
+    const boxes = knobs.boxes ?? [];
+    u.uHint.value = lane.hint && boxes.length ? presence : 0;
+    u.uBoxes.value.forEach((v, i) => {
+      const b = boxes[i];
+      if (b) v.set(b.x - size.w / 2, size.h / 2 - b.y, b.w, b.h);
+      else v.set(0, 0, 0, 0);
+    });
+    u.uHintSoft.value = lane.hintFeather;
+    u.uLaneLevel.value = lane.level;
+    // the height knob is a floor; the core always covers what the axis measured it shows
+    const fit = knobs.laneFit ?? { above: 0, below: 0 };
+    u.uLaneUp.value = Math.max(lane.height / 2, fit.above) * scale;
+    u.uLaneDown.value = Math.max(lane.height / 2, fit.below) * scale;
+    u.uLaneSoft.value = lane.feather * scale;
+    u.uLaneSides.value = lane.sides ? 1 : 0;
+    u.uLaneCalm.value = lane.calm;
+    u.uAxisScale.value = scale;
+
     // During a trip the field stops answering the pointer.
     const p = travelling(travel) ? Object.assign(away, pointer, { inside: false, moved: 0 }) : pointer;
     instance.update(dt, p, clock);
     pointer.moved = 0;
     renderer.render(scene, camera);
-    onFrame?.(travel);
+    onFrame?.(travel, instance.light?.() ?? null); // a variant with a light says where it is
   };
   raf = requestAnimationFrame(frame);
 
