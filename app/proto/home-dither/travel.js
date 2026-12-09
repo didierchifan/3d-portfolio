@@ -2,7 +2,9 @@
 // rides a dithered tube for `travel` ms, then the screen dissolves into the era page's color.
 
 export const TRAVEL = {
+  ride: { value: "tube", options: { tube: "tube", beams: "beams" }, label: "ride" },
   goToPage: { value: true, label: "go to page" },
+  cruise: { value: false, label: "cruise (hold mid-trip)" },
   speed: { value: 1, options: { "1×": 1, "0.5×": 0.5, "0.25×": 0.25 }, label: "slow-mo" },
   hole: { value: 150, min: 40, max: 400, step: 1, label: "hole (px)" },
   open: { value: 550, min: 150, max: 1500, step: 10, label: "open (ms)" },
@@ -39,6 +41,47 @@ export const TUNNEL = {
   level: { value: -0.05, min: -0.6, max: 0.4, step: 0.01, label: "tunnel level" },
 };
 
+// The warp ride (ride: beams): streaks of light born at the vanishing point, rushing past the camera.
+// Each beam is a point off the axis at radius ρ and depth d, drawn as the streak it sweeps while the
+// shutter is open: head at ρ·f/d, tail at ρ·f/(d + length). So beams taper to the centre and grow as
+// they near, and the faster the ride, the longer they get. Colors are a heat ramp: dim → tail, then
+// mid, core, flash, the way the reference's comets go violet at the edge, green, then gold inside.
+export const BEAMS = {
+  style: { value: "glow", options: { glow: "glow", dither: "dither", "color dots": "color dots" }, label: "style" },
+  // the three that shape a beam most: how fast it comes (× the trip's speed), how thick, how long
+  speed: { value: 1, min: 0.1, max: 5, step: 0.05, label: "speed ×" },
+  width: { value: 14, min: 1, max: 60, step: 0.5, label: "size (px)" },
+  shutter: { value: 0.08, min: 0, max: 0.3, step: 0.005, label: "length (shutter s)" },
+  minLen: { value: 60, min: 0, max: 1000, step: 5, label: "min length (px)" },
+  // a beam is at most ~0.7 slot wide, so fewer slots leave room for wider beams
+  count: { value: 48, min: 12, max: 180, step: 1, label: "slots around" },
+  layers: { value: 3, min: 1, max: 8, step: 1, label: "layers" },
+  density: { value: 0.3, min: 0.02, max: 1, step: 0.01, label: "density" },
+  spread: { value: 700, min: 60, max: 2000, step: 10, label: "spread (px)" },
+  inner: { value: 0.15, min: 0, max: 0.95, step: 0.01, label: "inner (share)" },
+  taper: { value: 0.7, min: 0, max: 0.95, step: 0.01, label: "taper" },
+  soft: { value: 1.4, min: 0.5, max: 4, step: 0.05, label: "softness" },
+  fade: { value: 1.5, min: 0.2, max: 5, step: 0.05, label: "tail fade" },
+  flow: { value: 300, min: 0, max: 4000, step: 10, label: "own flow (px/s)" },
+  depth: { value: 4000, min: 1000, max: 15000, step: 100, label: "depth (px)" },
+  near: { value: 150, min: 20, max: 800, step: 5, label: "near (px)" },
+  fog: { value: 0.6, min: 0.1, max: 1, step: 0.01, label: "far fog (share)" },
+  prefill: { value: 0.5, min: 0, max: 1, step: 0.01, label: "prefill" },
+  hot: { value: 0.3, min: 0, max: 1, step: 0.01, label: "hot share" },
+  gain: { value: 2, min: 0.1, max: 5, step: 0.05, label: "brightness" },
+  bloom: { value: 0.4, min: 0, max: 1.5, step: 0.01, label: "bloom" },
+  haze: { value: 0.8, min: 0, max: 1.5, step: 0.01, label: "edge haze" },
+  sway: { value: 40, min: 0, max: 400, step: 1, label: "sway (px)" },
+  grain: { value: 0.06, min: 0, max: 0.3, step: 0.005, label: "grain (glow)" },
+  level: { value: -0.1, min: -0.8, max: 0.4, step: 0.01, label: "level (dither)" },
+  void: { value: "#1e1e1e", label: "void" },
+  hazeColor: { value: "#4e3ab8", label: "haze" },
+  tail: { value: "#6a5ae0", label: "tail" },
+  mid: { value: "#6f9a48", label: "mid" },
+  core: { value: "#e2ae58", label: "core" },
+  flash: { value: "#e6f2e2", label: "flash" },
+};
+
 export const defaultsOf = (schema) => Object.fromEntries(Object.entries(schema).map(([k, c]) => [k, c.value]));
 
 const clamp01 = (x) => Math.min(1, Math.max(0, x));
@@ -51,11 +94,12 @@ const RETURN_MS = 450;
 
 /** Mutable dive state; the render loop steps it and reads it every frame. */
 export function createTravel() {
-  return { phase: "idle", t: 0, cam: 900, holeR: 0, arrive: 0, era: null, color: "#181818", onDone: null };
+  return { phase: "idle", t: 0, cam: 900, v: 0, dist: 0, holeR: 0, arrive: 0, era: null, color: "#181818", onDone: null };
 }
 
+/** `v` is the camera's speed (px per trip second); `dist` how far the beams have come, which the field adds up. */
 export function startTravel(s, era, color, onDone) {
-  Object.assign(s, { phase: "dive", t: 0, holeR: 0, arrive: 0, era, color, onDone, tunnelV: 0 });
+  Object.assign(s, { phase: "dive", t: 0, v: 0, dist: 0, holeR: 0, arrive: 0, era, color, onDone, tunnelV: 0 });
 }
 
 /**
@@ -63,6 +107,7 @@ export function startTravel(s, era, color, onDone) {
  * With reduced motion there is no hole and no flight: the screen only dissolves into the page's color.
  */
 export function stepTravel(s, k, dt, reduced = false) {
+  s.v = 0;
   if (s.phase === "idle") {
     s.cam = k.fov;
     s.holeR = 0;
@@ -105,10 +150,18 @@ export function stepTravel(s, k, dt, reduced = false) {
   else if (s.t < fallAt + k.approach) {
     const u = (s.t - fallAt) / k.approach;
     s.cam = k.fov * (1 - u * u);
+    s.v = v0 * u;
   } else {
-    const tt = s.t - fallAt - k.approach;
+    let tt = s.t - fallAt - k.approach;
+    // cruise (a lab aid): the trip stays at top speed, short of the arrival, until it is unticked
+    const hold = Math.max(0, Math.min(0.5 * k.travel, k.travel - k.arrive));
+    if (k.cruise && tt > hold) {
+      s.t -= tt - hold;
+      tt = hold;
+    }
     const u = tt / k.travel;
     const v = (v0 + (k.topSpeed - v0) * smoothstep(0, k.accel, u)) * (1 - (1 - k.endSpeed) * smoothstep(0.65, 1, u));
+    s.v = v;
     s.cam -= v * dts;
     s.arrive = clamp01((tt - (k.travel - k.arrive)) / k.arrive) ** 2;
     if (tt >= k.travel) finish();

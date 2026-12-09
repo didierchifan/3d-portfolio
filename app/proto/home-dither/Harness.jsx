@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Leva, button, useControls } from "leva";
 import { TONES } from "@/app/components/time-travel/stations";
 import { SHAPES, createDither } from "./core";
-import { TRAVEL, TUNNEL, axisView, createTravel, defaultsOf, startTravel, travelling } from "./travel";
+import { BEAMS, TRAVEL, TUNNEL, axisView, createTravel, defaultsOf, startTravel, travelling } from "./travel";
 import Axis, { AXIS, LANE } from "./Axis";
 import Name from "./Name";
 import { DOT } from "./dot";
@@ -51,7 +51,14 @@ export default function Harness() {
     look.current = { shape, ...palettes.current[shape], seed: 1, pixelSize: 4, snap: true, level: -0.65, drift: 0.05 };
   }
   const knobs = useRef(null);
-  knobs.current ??= { travel: defaultsOf(TRAVEL), tunnel: defaultsOf(TUNNEL), lane: defaultsOf(LANE), dot: defaultsOf(DOT), axis: null };
+  knobs.current ??= {
+    travel: defaultsOf(TRAVEL),
+    tunnel: defaultsOf(TUNNEL),
+    beams: defaultsOf(BEAMS),
+    lane: defaultsOf(LANE),
+    dot: defaultsOf(DOT),
+    axis: null,
+  };
   const travel = useRef(null);
   travel.current ??= createTravel();
   const axis = useRef(null);
@@ -99,6 +106,7 @@ export default function Harness() {
       dot: { ...knobs.current.dot },
       travel: { ...knobs.current.travel },
       tunnel: { ...knobs.current.tunnel },
+      beams: { ...knobs.current.beams },
     }),
     [],
   );
@@ -205,6 +213,11 @@ export default function Harness() {
     ...transient(TUNNEL, knobs.current.tunnel),
     "copy tunnel": button(() => copyConfig("Tunnel", { ...knobs.current.tunnel })),
   }));
+  // read only when Travel › ride is "beams"; always shown, so the panel keeps its layout
+  const [, setBeams] = useControls("Beams", () => ({
+    ...transient(BEAMS, knobs.current.beams),
+    "copy beams": button(() => copyConfig("Beams", { ...knobs.current.beams })),
+  }));
 
   // ---------- applying a saved config ----------
   const pendingPointer = useRef(null);
@@ -226,13 +239,14 @@ export default function Harness() {
       if (config.dot) setDot(pick(config.dot, DOT));
       if (config.travel) setTravel(pick(config.travel, TRAVEL));
       if (config.tunnel) setTunnel(pick(config.tunnel, TUNNEL));
+      if (config.beams) setBeams(pick(config.beams, BEAMS));
       const i = VARIANTS.findIndex((v) => v.name === config.variant);
       if (i >= 0 && i !== indexRef.current) {
         pendingPointer.current = config.pointer;
         select(i);
       } else if (config.pointer) setVariantRef.current?.(config.pointer);
     },
-    [setLook, setAxis, setLane, setDot, setTravel, setTunnel, select],
+    [setLook, setAxis, setLane, setDot, setTravel, setTunnel, setBeams, select],
   );
 
   // Back from an era page: pick up where the trip left off.
@@ -374,6 +388,7 @@ function Rail({ saved, onApply }) {
         return (
           <button key={entry.id} type="button" className="proto-rail-item" onClick={() => onApply(entry)}>
             {saved.length - i}. {time} · {entry.config.variant} · {entry.config.look?.shape} · #{entry.config.look?.seed}
+            {entry.config.travel?.ride === "beams" ? ` · beams (${entry.config.beams?.style ?? "glow"})` : ""}
           </button>
         );
       })}

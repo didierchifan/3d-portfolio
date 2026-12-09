@@ -1,5 +1,290 @@
 [
   {
+    "id": 1796285238275,
+    "savedAt": "2026-12-03T08:07:18.275Z",
+    "config": {
+      "variant": "Spotlight",
+      "look": {
+        "shape": "square",
+        "ink": "#1377e8",
+        "background": "#181818",
+        "seed": 67870,
+        "pixelSize": 4,
+        "snap": false,
+        "level": -0.19,
+        "drift": 0.11
+      },
+      "palettes": {
+        "square": {
+          "ink": "#1377e8",
+          "background": "#181818"
+        },
+        "circle": {
+          "ink": "#55ffa7",
+          "background": "#001d1d"
+        },
+        "triangle": {
+          "ink": "#5ab0ff",
+          "background": "#0d1021"
+        },
+        "diamond": {
+          "ink": "#f6cf3e",
+          "background": "#080603"
+        }
+      },
+      "pointer": {
+        "spotRadius": 240,
+        "spotSoft": 0.7,
+        "spotIntensity": 0.6,
+        "spotDim": 0.12,
+        "spotLag": 140,
+        "spotFade": 350
+      },
+      "axis": {
+        "mode": "loop",
+        "gap": 2,
+        "yearPx": 202,
+        "size": 2,
+        "text": 12,
+        "phoneText": 20,
+        "needle": 18,
+        "friction": 500,
+        "snap": "era",
+        "stiffness": 260,
+        "follow": true
+      },
+      "lane": {
+        "on": false,
+        "level": -0.38,
+        "height": 81,
+        "feather": 116,
+        "sides": false,
+        "calm": 0.25,
+        "hint": true,
+        "hintFeather": 64
+      },
+      "dot": {
+        "pull": 0.7,
+        "leap": 2.5,
+        "rest": 1
+      },
+      "travel": {
+        "ride": "beams",
+        "goToPage": true,
+        "cruise": false,
+        "speed": 0.5,
+        "hole": 90,
+        "open": 450,
+        "overlap": 0.55,
+        "approach": 750,
+        "fov": 900,
+        "dotZoom": 0.37,
+        "travel": 5150,
+        "topSpeed": 7000,
+        "accel": 0.25,
+        "endSpeed": 0.6799999999999999,
+        "arrive": 700,
+        "arriveMode": "light",
+        "hold": 350
+      },
+      "tunnel": {
+        "tubeSnap": false,
+        "depthDark": 0.61,
+        "rim": 0.6,
+        "rimWidth": 18,
+        "rib": 260,
+        "ribSharp": 4,
+        "folds": 6,
+        "twist": 1.5,
+        "bend": 120,
+        "bendDepth": 1500,
+        "grain": 0.38,
+        "lamps": 0.12,
+        "lampGlow": 0.9,
+        "fog": 2090,
+        "near": 120,
+        "wall": 1,
+        "level": -0.05
+      },
+      "beams": {
+        "style": "glow",
+        "speed": 1,
+        "width": 14,
+        "shutter": 0.08,
+        "minLen": 60,
+        "count": 48,
+        "layers": 3,
+        "density": 0.3,
+        "spread": 700,
+        "inner": 0.15,
+        "taper": 0.7,
+        "soft": 1.4,
+        "fade": 1.5,
+        "flow": 300,
+        "depth": 4000,
+        "near": 150,
+        "fog": 0.6,
+        "prefill": 0.5,
+        "hot": 0.3,
+        "gain": 2,
+        "bloom": 0.4,
+        "haze": 0.8,
+        "sway": 40,
+        "grain": 0.06,
+        "level": -0.1,
+        "void": "#1e1e1e",
+        "hazeColor": "#4e3ab8",
+        "tail": "#6a5ae0",
+        "mid": "#6f9a48",
+        "core": "#e2ae58",
+        "flash": "#e6f2e2"
+      }
+    }
+  },
+  {
+    "id": 1796285224334,
+    "savedAt": "2026-12-03T08:07:04.334Z",
+    "config": {
+      "variant": "Wake",
+      "look": {
+        "shape": "square",
+        "ink": "#1377e8",
+        "background": "#181818",
+        "seed": 67870,
+        "pixelSize": 4,
+        "snap": false,
+        "level": -0.19,
+        "drift": 0.11
+      },
+      "palettes": {
+        "square": {
+          "ink": "#1377e8",
+          "background": "#181818"
+        },
+        "circle": {
+          "ink": "#55ffa7",
+          "background": "#001d1d"
+        },
+        "triangle": {
+          "ink": "#5ab0ff",
+          "background": "#0d1021"
+        },
+        "diamond": {
+          "ink": "#f6cf3e",
+          "background": "#080603"
+        }
+      },
+      "pointer": {
+        "wakeSpacing": 31,
+        "wakeSpeed": 220,
+        "wakeWidth": 48,
+        "wakeLife": 1.1,
+        "wakeReach": 170,
+        "wakeFullAt": 1400,
+        "wakeStrength": 1
+      },
+      "axis": {
+        "mode": "loop",
+        "gap": 2,
+        "yearPx": 202,
+        "size": 2,
+        "text": 12,
+        "phoneText": 20,
+        "needle": 18,
+        "friction": 500,
+        "snap": "era",
+        "stiffness": 260,
+        "follow": true
+      },
+      "lane": {
+        "on": false,
+        "level": -0.38,
+        "height": 81,
+        "feather": 116,
+        "sides": false,
+        "calm": 0.25,
+        "hint": true,
+        "hintFeather": 64
+      },
+      "dot": {
+        "pull": 0.7,
+        "leap": 2.5,
+        "rest": 1
+      },
+      "travel": {
+        "ride": "beams",
+        "goToPage": true,
+        "cruise": false,
+        "speed": 0.5,
+        "hole": 90,
+        "open": 450,
+        "overlap": 0.55,
+        "approach": 750,
+        "fov": 900,
+        "dotZoom": 0.37,
+        "travel": 5150,
+        "topSpeed": 7000,
+        "accel": 0.25,
+        "endSpeed": 0.6799999999999999,
+        "arrive": 700,
+        "arriveMode": "light",
+        "hold": 350
+      },
+      "tunnel": {
+        "tubeSnap": false,
+        "depthDark": 0.61,
+        "rim": 0.6,
+        "rimWidth": 18,
+        "rib": 260,
+        "ribSharp": 4,
+        "folds": 6,
+        "twist": 1.5,
+        "bend": 120,
+        "bendDepth": 1500,
+        "grain": 0.38,
+        "lamps": 0.12,
+        "lampGlow": 0.9,
+        "fog": 2090,
+        "near": 120,
+        "wall": 1,
+        "level": -0.05
+      },
+      "beams": {
+        "style": "glow",
+        "speed": 1,
+        "width": 14,
+        "shutter": 0.08,
+        "minLen": 60,
+        "count": 48,
+        "layers": 3,
+        "density": 0.3,
+        "spread": 700,
+        "inner": 0.15,
+        "taper": 0.7,
+        "soft": 1.4,
+        "fade": 1.5,
+        "flow": 300,
+        "depth": 4000,
+        "near": 150,
+        "fog": 0.6,
+        "prefill": 0.5,
+        "hot": 0.3,
+        "gain": 2,
+        "bloom": 0.4,
+        "haze": 0.8,
+        "sway": 40,
+        "grain": 0.06,
+        "level": -0.1,
+        "void": "#1e1e1e",
+        "hazeColor": "#4e3ab8",
+        "tail": "#6a5ae0",
+        "mid": "#6f9a48",
+        "core": "#e2ae58",
+        "flash": "#e6f2e2"
+      }
+    }
+  },
+  {
     "id": 1795090471741,
     "savedAt": "2026-11-19T12:14:31.741Z",
     "config": {

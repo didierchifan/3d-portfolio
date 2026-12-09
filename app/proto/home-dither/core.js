@@ -5,6 +5,7 @@ import * as THREE from "three";
 import { axisView, seeded, stepTravel, travelling } from "./travel";
 
 export const SHAPES = ["square", "circle", "triangle", "diamond"];
+const BEAM_STYLES = ["glow", "dither", "color dots"];
 
 const hexToVec3 = (hex, out) => {
   const n = parseInt(hex.replace("#", ""), 16);
@@ -56,6 +57,19 @@ uniform vec3  uArriveColor; // the destination page's color
 // the tube
 uniform float uRim, uRimW, uRib, uRibSharp, uFolds, uTwist, uBend, uBendDepth;
 uniform float uGrain, uLamps, uLampGlow, uFog, uNear, uWall, uTubeLevel, uTubeSnap, uDepthDark;
+
+// the beams (the other ride)
+uniform float uRide;        // 0 tube, 1 beams
+uniform float uBeamStyle;   // 0 glow, 1 dither in the field's ink, 2 dither in the beams' colors
+uniform float uBeamDist;    // how far the beams have come since the trip began, px
+uniform float uBeamLen;     // streak length along depth, px (speed x shutter)
+uniform float uBeamWarp;    // 0..1 speed share of the top speed
+uniform float uBeamN;       // slots around
+uniform int   uBeamLayers;
+uniform float uBeamDensity, uBeamSpread, uBeamInner, uBeamWidth, uBeamFade, uBeamDepth, uBeamNear;
+uniform float uBeamPrefill, uBeamHot, uBeamGain, uBeamBloom, uBeamHaze, uBeamSway, uBeamGrain, uBeamLevel;
+uniform float uBeamTaper, uBeamSoft, uBeamFog;
+uniform vec3  uBeamVoid, uBeamHazeCol, uBeamC1, uBeamC2, uBeamC3, uBeamC4;
 ${v.uniforms ?? ""}
 
 out vec4 fragColor;
@@ -150,6 +164,92 @@ float tubeFeed(vec2 pc) {
   return v;
 }
 
+// Dave Hoskins' hash: four randoms per beam per call.
+vec4 hash42(vec2 p) {
+  vec4 p4 = fract(p.xyxy * vec4(0.1031, 0.1030, 0.0973, 0.1099));
+  p4 += dot(p4, p4.wzxy + 33.33);
+  return fract((p4.xxyz + p4.yzzw) * p4.zywx);
+}
+
+// The beams' heat ramp: 0 the base, 1 tail, 2 mid, 3 core, 4 flash.
+vec3 heat(vec3 base, float x) {
+  vec3 c = mix(base, uBeamC1, clamp(x, 0.0, 1.0));
+  c = mix(c, uBeamC2, clamp(x - 1.0, 0.0, 1.0));
+  c = mix(c, uBeamC3, clamp(x - 2.0, 0.0, 1.0));
+  return mix(c, uBeamC4, clamp(x - 3.0, 0.0, 1.0));
+}
+
+// Warp beams seen through screen point pc (centred CSS px). Returns their heat; haze is the glow at the
+// screen's edges. Beams sit in slots around the vanishing point (a few layers of slots, each turned by
+// its own offset); a pixel only checks its slot and the two on each side, so a beam's reach is capped
+// at 2.2 slots across. A beam is the streak its point sweeps in depth from d to d + uBeamLen.
+float beamHeat(vec2 pc, out float haze) {
+  float inside = 1.0 - smoothstep(-0.5 * uF, 0.5 * uF, uCam);
+  float lit = mix(uDepthDark, 1.0, inside); // from outside, the hole is still a dark well
+  vec2 vp = uBeamSway * inside * vec2(cos(uClock * 0.31 + uSeedOff.z), sin(uClock * 0.43 + uSeedOff.x));
+  vec2 q = pc - vp;
+  float r = max(length(q), 1e-3);
+  float turns = atan(q.y, q.x) / 6.2831853;
+  float slot = 6.2831853 / uBeamN; // radians per slot
+  float front = max(uCam, 0.0);    // nothing in front of the plane while we are still above it
+  float I = 0.0, hot = 0.0;
+  for (int l = 0; l < 8; ++l) {
+    if (l >= uBeamLayers) break;
+    float fl = float(l);
+    // slot coordinate, kept in [0, N): with (turns + a sin() hash) * N here, Apple's GPU compiler held the
+    // product at half precision (steps of 1/16 slot), which cut every beam into flat parallel bands.
+    // Layers turn by the golden ratio, so they also spread evenly.
+    float a = fract(turns + fract(fl * 0.6180339887 + uSeedOff.y * 0.0137)) * uBeamN;
+    float sec = floor(a);
+    for (int j = -2; j <= 2; ++j) {
+      float id = sec + float(j);
+      vec2 key = vec2(mod(id, uBeamN), fl * 31.0) + uSeedOff.xy;
+      vec4 h = hash42(key);
+      if (h.x > uBeamDensity) continue;
+      float da = abs(a - (id + 0.2 + 0.6 * h.z)); // slots between the pixel and the beam
+      if (da > 2.2) continue;
+      vec4 g = hash42(key + 17.17);
+      // born at the far end: a beam that started nearer stays hidden until it has wrapped once
+      float phase = g.x * uBeamDepth;
+      if (uBeamDist < phase && g.x < 1.0 - uBeamPrefill) continue;
+      float d = uBeamNear + mod(phase - uBeamDist, uBeamDepth);
+      float rho = uBeamSpread * mix(uBeamInner, 1.0, sqrt(h.y));
+      float rh = rho * uF / d; // the head on screen
+      float s = (rho * uF / r - d) / uBeamLen; // 0 at the head, 1 at the tail
+      // half-width: the beam's thickness at the depth this radius shows (so it narrows to the centre),
+      // then pinched toward the tail: a comet, not a bar
+      float hwPx = uBeamWidth * min(r, rh) / rho * (1.0 - uBeamTaper * clamp(s, 0.0, 1.0));
+      float hw = max(hwPx, 0.7);
+      float thin = min(hwPx / 0.7, 1.0); // sub-pixel beams dim instead of thinning
+      float aw = min(hw * uBeamSoft / (r * slot), 0.7);
+      float halo = min(aw * 3.0, 0.8); // gone (~3%) by 1.5 slots, where the window starts cutting
+      // (window edges in the usual order: GLSL leaves smoothstep with edge0 > edge1 undefined)
+      float along = s < 0.0 ? exp(-((r - rh) * (r - rh)) / (hw * hw * uBeamSoft * uBeamSoft)) : pow(max(1.0 - s, 0.0), uBeamFade);
+      float fade = smoothstep(uBeamNear, uBeamNear * 2.5, d)
+                 * (1.0 - smoothstep(1.0 - uBeamFog, 1.0, (d - uBeamNear) / uBeamDepth))
+                 * smoothstep(front, front + 200.0, d);
+      float amp = (0.35 + 0.65 * h.w) * fade * thin * along * (1.0 - smoothstep(1.5, 2.2, da));
+      float core = exp(-2.0 * (da * da) / (aw * aw));
+      I += amp * (core + uBeamBloom * exp(-(da * da) / (halo * halo)));
+      float hc = aw * 0.5;
+      hot += amp * step(1.0 - uBeamHot, g.y) * exp(-2.0 * (da * da) / (hc * hc));
+    }
+  }
+  // the edges of the screen glow, more as the speed climbs; the dark middle is never a clean circle
+  float rn = r / (0.5 * length(uResolution / uDpr));
+  rn += 0.08 * vnoise(vec3(q / r * 1.5, uClock * 0.2) + uSeedOff);
+  haze = uBeamHaze * smoothstep(0.25, 1.0, rn) * (0.3 + 0.7 * uBeamWarp) * lit;
+  float x = uBeamGain * (I + 1.3 * hot) * lit;
+  if (uArriveMode < 0.5) {
+    x *= 1.0 - uArrive;
+    haze *= 1.0 - uArrive;
+  } else {
+    float reach = uArrive * uArrive * length(uResolution / uDpr);
+    x += uArrive * 4.0 * (1.0 - smoothstep(0.0, max(reach, 1.0), r));
+  }
+  return x;
+}
+
 void main() {
   vec2 p0 = gl_FragCoord.xy - uResolution * 0.5; // centred device px
   float zoom = uF / max(uCam, 1.0);              // how much nearer the plane is than at rest
@@ -168,8 +268,23 @@ void main() {
   vec2 s = mix((dotId + 0.5) * px, (cellId + 0.5) * cellPx, uSnap);
 
   float feed;
+  vec3 ink = uInk;
+  bool glow = false;
+  vec3 glowCol = vec3(0.0);
   if (tube) {
-    feed = tubeFeed((uTubeSnap > 0.5 ? s : (dotId + 0.5) * px) / uDpr);
+    vec2 tp = (uTubeSnap > 0.5 ? s : (dotId + 0.5) * px) / uDpr;
+    if (uRide > 0.5) {
+      float haze;
+      float x = beamHeat(uBeamStyle < 0.5 ? p0 / uDpr : tp, haze);
+      feed = uBeamLevel + x + 0.35 * haze;
+      if (uBeamStyle < 0.5) {
+        glow = true;
+        // seen from above, the hole is a well in the field's own background; inside, the void takes over
+        float inside = 1.0 - smoothstep(-0.5 * uF, 0.5 * uF, uCam);
+        vec3 base = mix(uBg * 0.55, uBeamVoid, inside);
+        glowCol = heat(mix(base, uBeamHazeCol, clamp(haze, 0.0, 1.0)), x);
+      } else if (uBeamStyle > 1.5) ink = heat(uBeamHazeCol, x);
+    } else feed = tubeFeed(tp);
   } else {
     vec2 sScreen = s * gz;
     vec2 world = sScreen / zoom; // device px on the plane
@@ -209,7 +324,9 @@ void main() {
   else if (uShape == 3) m = maskDiamond(dotUV, cov);
   else                  m = cov;
 
-  vec3 col = mix(uBg, uInk, m);
+  vec3 col = mix(uBg, ink, m);
+  // the glow style skips the dots: smooth light under film grain, like the reference
+  if (glow) col = glowCol + (hash42(gl_FragCoord.xy + fract(uClock * 7.0) * 97.0).x - 0.5) * uBeamGrain;
   // arrival: the screen dissolves, dot by dot, into the destination page's color
   if (Bayer8(p0 / px) < smoothstep(0.45, 1.0, uArrive)) col = uArriveColor;
   fragColor = vec4(col, 1.0);
@@ -250,6 +367,13 @@ export function createDither({ canvas, variant, look, params, knobs, travel, onF
     uRim: f(0), uRimW: f(1), uRib: f(1), uRibSharp: f(1), uFolds: f(0), uTwist: f(0), uBend: f(0), uBendDepth: f(1),
     uGrain: f(0), uLamps: f(0), uLampGlow: f(0), uFog: f(1), uNear: f(0), uWall: f(1), uTubeLevel: f(0),
     uTubeSnap: f(0), uDepthDark: f(0.35),
+    uRide: f(0), uBeamStyle: f(0), uBeamDist: f(0), uBeamLen: f(40), uBeamWarp: f(0), uBeamN: f(64), uBeamLayers: f(5),
+    uBeamDensity: f(0.3), uBeamSpread: f(600), uBeamInner: f(0.15), uBeamWidth: f(5), uBeamFade: f(1.5),
+    uBeamDepth: f(6000), uBeamNear: f(150), uBeamPrefill: f(0), uBeamHot: f(0.2), uBeamGain: f(1.4),
+    uBeamBloom: f(0.25), uBeamHaze: f(0.8), uBeamSway: f(40), uBeamGrain: f(0.06), uBeamLevel: f(-0.1),
+    uBeamTaper: f(0.7), uBeamSoft: f(1.6), uBeamFog: f(0.6),
+    uBeamVoid: f(new THREE.Vector3()), uBeamHazeCol: f(new THREE.Vector3()), uBeamC1: f(new THREE.Vector3()),
+    uBeamC2: f(new THREE.Vector3()), uBeamC3: f(new THREE.Vector3()), uBeamC4: f(new THREE.Vector3()),
   };
 
   const size = { w: 1, h: 1, dpr: 1, pixel: 4 };
@@ -376,6 +500,44 @@ export function createDither({ canvas, variant, look, params, knobs, travel, onF
     u.uTubeLevel.value = t.level;
     u.uTubeSnap.value = t.tubeSnap ? 1 : 0;
     u.uDepthDark.value = t.depthDark;
+
+    const b = knobs.beams;
+    if (b) {
+      // the beams come at the camera's speed plus their own, times their speed knob; the streak is what one
+      // sweeps while the shutter is open, left out of the speed knob so speed and length tune apart
+      if (travelling(travel)) travel.dist += Math.max(travel.v + b.flow, 0) * b.speed * dt * k.speed;
+      u.uRide.value = k.ride === "beams" ? 1 : 0;
+      u.uBeamStyle.value = BEAM_STYLES.indexOf(b.style) < 0 ? 0 : BEAM_STYLES.indexOf(b.style);
+      u.uBeamDist.value = travel.dist;
+      u.uBeamLen.value = Math.max(travel.v + b.flow, 0) * b.shutter + Math.max(b.minLen, 1);
+      u.uBeamWarp.value = Math.min(1, travel.v / Math.max(k.topSpeed, 1));
+      u.uBeamN.value = Math.round(b.count);
+      u.uBeamLayers.value = Math.round(b.layers);
+      u.uBeamDensity.value = b.density;
+      u.uBeamSpread.value = b.spread;
+      u.uBeamInner.value = b.inner;
+      u.uBeamWidth.value = b.width;
+      u.uBeamFade.value = b.fade;
+      u.uBeamDepth.value = b.depth;
+      u.uBeamNear.value = b.near;
+      u.uBeamPrefill.value = b.prefill;
+      u.uBeamHot.value = b.hot;
+      u.uBeamGain.value = b.gain;
+      u.uBeamBloom.value = b.bloom;
+      u.uBeamHaze.value = b.haze;
+      u.uBeamSway.value = b.sway;
+      u.uBeamGrain.value = b.grain;
+      u.uBeamLevel.value = b.level;
+      u.uBeamTaper.value = b.taper;
+      u.uBeamSoft.value = b.soft;
+      u.uBeamFog.value = b.fog;
+      hexToVec3(b.void, u.uBeamVoid.value);
+      hexToVec3(b.hazeColor, u.uBeamHazeCol.value);
+      hexToVec3(b.tail, u.uBeamC1.value);
+      hexToVec3(b.mid, u.uBeamC2.value);
+      hexToVec3(b.core, u.uBeamC3.value);
+      hexToVec3(b.flash, u.uBeamC4.value);
+    } else u.uRide.value = 0;
 
     const lane = knobs.lane;
     const scale = knobs.axis?.size ?? 1;

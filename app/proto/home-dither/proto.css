@@ -528,3 +528,12 @@
     transition: none;
   }
 }
+
+/* leva: every setting's name on a line of its own, the control under it at the panel's full width, so
+   no name gets cut. leva's class names are hashed; a row is the grid whose first cell holds a
+   label[for]. Scoped to this lab, so the other labs' panels keep leva's own layout. */
+.hd-root div:has(> div > label[for]) {
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: 4px;
+  padding-block: 2px;
+}

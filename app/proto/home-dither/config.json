@@ -1,18 +1,18 @@
 {
-  "variant": "Wake",
+  "variant": "Spotlight",
   "look": {
     "shape": "square",
-    "ink": "#617c64",
+    "ink": "#1377e8",
     "background": "#181818",
     "seed": 67870,
     "pixelSize": 4,
     "snap": false,
-    "level": -0.07999999999999996,
+    "level": -0.19,
     "drift": 0.11
   },
   "palettes": {
     "square": {
-      "ink": "#617c64",
+      "ink": "#1377e8",
       "background": "#181818"
     },
     "circle": {
@@ -29,19 +29,21 @@
     }
   },
   "pointer": {
-    "wakeSpacing": 31,
-    "wakeSpeed": 220,
-    "wakeWidth": 48,
-    "wakeLife": 1.1,
-    "wakeReach": 170,
-    "wakeFullAt": 1400,
-    "wakeStrength": 1
+    "spotRadius": 240,
+    "spotSoft": 0.7,
+    "spotIntensity": 0.6,
+    "spotDim": 0.12,
+    "spotLag": 140,
+    "spotFade": 350
   },
   "axis": {
     "mode": "loop",
     "gap": 2,
     "yearPx": 202,
     "size": 2,
+    "text": 12,
+    "phoneText": 20,
+    "needle": 18,
     "friction": 500,
     "snap": "era",
     "stiffness": 260,
@@ -53,10 +55,19 @@
     "height": 81,
     "feather": 116,
     "sides": false,
-    "calm": 0.25
+    "calm": 0.25,
+    "hint": true,
+    "hintFeather": 64
+  },
+  "dot": {
+    "pull": 0.7,
+    "leap": 2.5,
+    "rest": 1
   },
   "travel": {
+    "ride": "beams",
     "goToPage": true,
+    "cruise": false,
     "speed": 0.5,
     "hole": 90,
     "open": 450,
@@ -90,5 +101,38 @@
     "near": 120,
     "wall": 1,
     "level": -0.05
+  },
+  "beams": {
+    "style": "glow",
+    "speed": 1,
+    "width": 14,
+    "shutter": 0.08,
+    "minLen": 60,
+    "count": 48,
+    "layers": 3,
+    "density": 0.3,
+    "spread": 700,
+    "inner": 0.15,
+    "taper": 0.7,
+    "soft": 1.4,
+    "fade": 1.5,
+    "flow": 300,
+    "depth": 4000,
+    "near": 150,
+    "fog": 0.6,
+    "prefill": 0.5,
+    "hot": 0.3,
+    "gain": 2,
+    "bloom": 0.4,
+    "haze": 0.8,
+    "sway": 40,
+    "grain": 0.06,
+    "level": -0.1,
+    "void": "#1e1e1e",
+    "hazeColor": "#4e3ab8",
+    "tail": "#6a5ae0",
+    "mid": "#6f9a48",
+    "core": "#e2ae58",
+    "flash": "#e6f2e2"
   }
 }
