@@ -26,15 +26,15 @@ import "./lab.css";
 /** Stand-ins for the pages: screenshots, so a replay costs nothing. The page still to come has "Soon". */
 const SOON = { wide: soonShot.src, narrow: soonMobileShot.src };
 const SHOTS = {
-  "/": { wide: homeShot.src, narrow: homeMobileShot.src },
-  "/architecture": { wide: archShot.src, narrow: archMobileShot.src },
+  "/a-web-gl-story": { wide: homeShot.src, narrow: homeMobileShot.src },
+  "/m-arch": { wide: archShot.src, narrow: archMobileShot.src },
   "/teaching": { wide: teachingShot.src, narrow: teachingMobileShot.src },
-  "/pingpong": { wide: pingpongShot.src, narrow: pingpongMobileShot.src },
+  "/ping-pong-6": { wide: pingpongShot.src, narrow: pingpongMobileShot.src },
   "/punctoranj": { wide: punctoranjShot.src, narrow: punctoranjMobileShot.src },
-  "/dj": SOON,
-  "/present": { wide: presentShot.src, narrow: presentMobileShot.src },
+  "/dj-ing": SOON,
+  "/building-websites": { wide: presentShot.src, narrow: presentMobileShot.src },
 };
-const HOME = STATIONS.find((s) => s.path === "/");
+const HOME = STATIONS.find((s) => s.path === "/a-web-gl-story"); // the lab starts in the room
 const other = (station) => STATIONS.find((s) => s.path !== station.path);
 const keyOf = (config) => JSON.stringify(normalizeConfig(config));
 

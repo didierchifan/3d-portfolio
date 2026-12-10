@@ -88,7 +88,7 @@ function Icon({ name }) {
 }
 
 /**
- * /pingpong: PingPong+6, a ping-pong table for two to six players, playing itself. The paddles run every
+ * /ping-pong-6: PingPong+6, a ping-pong table for two to six players, playing itself. The paddles run every
  * way to play the project draws, one after another; the table comes in both of its built colors.
  */
 export default function PingPong() {

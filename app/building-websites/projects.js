@@ -5,7 +5,7 @@ import golf from "./shots/golf.jpg";
 import sunday from "./shots/sunday.jpg";
 
 /**
- * The websites on /present, in the order they are listed. `shot` is a 2400×1500 capture of the live
+ * The websites on /building-websites, in the order they are listed. `shot` is a 2400×1500 capture of the live
  * site's first screen. `swatch` is that site's dominant color, painted under the picture so nothing
  * flashes while it loads.
  */

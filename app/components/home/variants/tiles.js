@@ -1,4 +1,4 @@
-// PROTOTYPE — Tiles. Axis: discrete, grid-snapped trail (dapan.es's board: the square under the
+// Tiles. Axis: discrete, grid-snapped trail (dapan.es's board: the square under the
 // pointer answers). The tile under the pointer fills solid; tiles it crossed dissolve back through
 // the Bayer thresholds one level at a time.
 export default {

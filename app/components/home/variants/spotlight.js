@@ -1,4 +1,4 @@
-// PROTOTYPE — Spotlight. Axis: position → light. A soft disc follows the pointer with a little lag;
+// Spotlight. Axis: position → light. A soft disc follows the pointer with a little lag;
 // the field fills in under it and dims a touch everywhere else, so the visitor carries the light.
 import { approach } from "../core";
 

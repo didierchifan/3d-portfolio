@@ -1,4 +1,4 @@
-// PROTOTYPE — Lens. Axis: scale, not brightness. The grid magnifies around the pointer, so the dots
+// Lens. Axis: scale, not brightness. The grid magnifies around the pointer, so the dots
 // (and their shapes) grow under it as if under glass; the field itself barely changes.
 import { approach } from "../core";
 

@@ -1,14 +1,14 @@
 import { notFound } from "next/navigation";
-import Homepage from "../page";
+import Controls from "./Controls";
 
-export const metadata = { title: "Time travel controls", robots: { index: false, follow: false } };
+export const metadata = { title: "Homepage controls", robots: { index: false, follow: false } };
 
 /**
- * The room, with the time travel's leva panel on top: the only address that shows the panel.
- * TimeTravel.jsx treats this path as the room's era and draws the panel here. Dev only: production
- * serves a 404 and never ships leva.
+ * The homepage with its leva panel on top: the only address that shows the panel. "save" writes
+ * app/components/home/config.json, which "/" ships. A trip from here lands on the real era page, and
+ * that page's Home link comes back here (TimeTravel.jsx). Dev only: production serves a 404.
  */
-export default function Controls() {
+export default function ControlsPage() {
   if (process.env.NODE_ENV !== "development") notFound();
-  return <Homepage />;
+  return <Controls />;
 }

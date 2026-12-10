@@ -81,7 +81,7 @@ function useSize(ref) {
 }
 
 /**
- * Which project is up (the same contract as /present): a mouse hover or a keyboard focus brings one
+ * Which project is up (the same contract as /building-websites): a mouse hover or a keyboard focus brings one
  * up, a click opens its post. Touch has no hover, so the first tap brings a project up, the second opens it.
  */
 function useActive() {

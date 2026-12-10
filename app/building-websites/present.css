@@ -1,4 +1,4 @@
-/* /present: one screen on desktop. A list of names on the left, one large preview on the right, both
+/* /building-websites: one screen on desktop. A list of names on the left, one large preview on the right, both
    between the header and the time axis. Phones get a single scrolling column. */
 
 .present {
@@ -40,7 +40,7 @@
   white-space: nowrap;
 }
 
-/* ---------- Header (the same bar as /architecture) ---------- */
+/* ---------- Header (the same bar as /m-arch) ---------- */
 
 .present-top {
   position: absolute;

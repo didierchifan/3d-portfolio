@@ -5,9 +5,9 @@
     "ink": "#1377e8",
     "background": "#181818",
     "seed": 67870,
-    "pixelSize": 4,
-    "snap": false,
-    "level": -0.19,
+    "pixelSize": 2,
+    "snap": true,
+    "level": -0.08999999999999997,
     "drift": 0.11
   },
   "palettes": {
@@ -29,22 +29,22 @@
     }
   },
   "pointer": {
-    "spotRadius": 240,
-    "spotSoft": 0.7,
-    "spotIntensity": 0.6,
-    "spotDim": 0.12,
+    "spotRadius": 186,
+    "spotSoft": 0.58,
+    "spotIntensity": 0.29,
+    "spotDim": 0.19,
     "spotLag": 140,
     "spotFade": 350
   },
   "axis": {
     "mode": "loop",
-    "gap": 2,
-    "yearPx": 202,
-    "size": 2,
-    "text": 12,
+    "gap": 1,
+    "yearPx": 208,
+    "size": 1.65,
+    "text": 16,
     "phoneText": 20,
-    "needle": 18,
-    "friction": 500,
+    "needle": 28,
+    "friction": 470,
     "snap": "era",
     "stiffness": 260,
     "follow": true
@@ -60,12 +60,12 @@
     "hintFeather": 64
   },
   "dot": {
-    "pull": 0.7,
-    "leap": 2.5,
-    "rest": 1
+    "pull": 0.69,
+    "leap": 2.6,
+    "rest": 1.75
   },
   "travel": {
-    "ride": "beams",
+    "ride": "tube",
     "goToPage": true,
     "cruise": false,
     "speed": 0.5,
@@ -85,7 +85,7 @@
   },
   "tunnel": {
     "tubeSnap": false,
-    "depthDark": 0.61,
+    "depthDark": 0.36,
     "rim": 0.6,
     "rimWidth": 18,
     "rib": 260,

@@ -1,6 +1,6 @@
 /**
- * Turns the exported album PNGs into the AVIF pages the /architecture books load,
- * and writes app/architecture/albums.json with each page's number and placeholder color.
+ * Turns the exported album PNGs into the AVIF pages the /m-arch books load,
+ * and writes app/m-arch/albums.json with each page's number and placeholder color.
  *
  * The PNGs stay outside the repo. sharp is not a project dependency; install it without saving:
  *   npm i --no-save sharp && node scripts/optimize-albums.mjs ~/Desktop/albums-export
@@ -20,7 +20,7 @@ const sharp = require("sharp");
 const SOURCE = path.resolve((process.argv[2] ?? "~/Desktop/albums-export").replace(/^~/, os.homedir()));
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
 const PUBLIC = path.join(ROOT, "public/architecture");
-const MANIFEST = path.join(ROOT, "app/architecture/albums.json");
+const MANIFEST = path.join(ROOT, "app/m-arch/albums.json");
 
 const ALBUMS = ["beyond-drawing", "beyond-dwelling"];
 /** Page size at 2x for a ~620px page; the small size serves phones and 1x screens. */

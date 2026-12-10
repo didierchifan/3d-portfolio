@@ -1,10 +1,10 @@
 "use client";
-// PROTOTYPE — the name, top centre, with punctoranj's logo dot living beside it (dot.js): it potters
+// The name, top centre, with punctoranj's logo dot living beside it (dot.js): it potters
 // in a yard on each side of the word and now and then leaps clean over it.
 import { forwardRef, useEffect, useRef } from "react";
 import { dotLife } from "./dot";
 
-/** One of the dot's units, in em: the dot is 6 across (14.4px at the name's 40px). Matches --u in proto.css. */
+/** One of the dot's units, in em: the dot is 6 across (14.4px at the name's 40px). Matches --u in home.css. */
 const UNIT_EM = 0.06;
 
 const Name = forwardRef(function Name({ hidden = false, knobs }, ref) {

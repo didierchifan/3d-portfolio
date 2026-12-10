@@ -1,4 +1,4 @@
-// PROTOTYPE — the dive. Select an era: a hole opens under the needle, the camera falls into it and
+// The dive. Select an era: a hole opens under the needle, the camera falls into it and
 // rides a dithered tube for `travel` ms, then the screen dissolves into the era page's color.
 
 export const TRAVEL = {

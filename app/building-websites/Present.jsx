@@ -61,7 +61,7 @@ function Chevron() {
 }
 
 /**
- * /present: the names carry the page. One large preview rolls to whichever site is up, and a small
+ * /building-websites: the names carry the page. One large preview rolls to whichever site is up, and a small
  * needle, the time axis's own, marks it in the list.
  */
 export default function Present({ projects }) {

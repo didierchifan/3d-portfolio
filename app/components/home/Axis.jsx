@@ -1,5 +1,5 @@
 "use client";
-// PROTOTYPE — the homepage's time axis: the real axis's eras and look, centred on the screen, endless.
+// The homepage's time axis: the real axis's eras and look, centred on the screen, endless.
 // Drag anywhere (or scroll) to slide it under the needle; let go and it coasts, then springs onto an
 // era. Tap an era to travel there. Positions are in "axis years"; in loop mode the eras repeat.
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -23,24 +23,6 @@ export const AXIS = {
   snap: { value: "era", options: { era: "era", year: "year", off: "off" }, label: "snap to" },
   stiffness: { value: 140, min: 20, max: 500, step: 5, label: "snap spring" },
   follow: { value: true, label: "flies with cam" },
-};
-
-/**
- * The lane: along the axis the field runs at its own, lower level so the years and titles read clear of
- * the dots. It always covers what the axis shows (the title above, the explanation below, measured);
- * `height` is a minimum. Heights are axis px (they grow with the axis's size); it rides the plane and
- * fades with the axis.
- */
-export const LANE = {
-  on: { value: true, label: "on" },
-  level: { value: -1.05, min: -1.6, max: 0.2, step: 0.01, label: "lane level" },
-  height: { value: 56, min: 0, max: 240, step: 1, label: "height (px)" },
-  feather: { value: 90, min: 0, max: 240, step: 1, label: "feather (px)" },
-  sides: { value: true, label: "fade at sides" },
-  calm: { value: 0.8, min: 0, max: 1, step: 0.05, label: "calm pointer" },
-  // the same clearing, in screen space, under the texts that float on the field: the how-to line, the name
-  hint: { value: true, label: "under texts" },
-  hintFeather: { value: 64, min: 0, max: 160, step: 1, label: "texts feather" },
 };
 
 const mod = (a, n) => ((a % n) + n) % n;
@@ -69,13 +51,13 @@ const nameOf = (s) => NAMES.get(s.path);
  * page's own description; rewrite freely. Keep each to one sentence (it has room for two lines).
  */
 const ABOUT = {
-  "/architecture": "Two albums of drawings from my architecture master’s.",
+  "/m-arch": "Two albums of drawings from my architecture master’s.",
   "/teaching": "Teaching the first-year studio at UAUIM Bucharest, and starting my PhD.",
-  "/pingpong": "A hexagonal table for up to six players, winner at Romanian Design Week.",
+  "/ping-pong-6": "A hexagonal table for up to six players, winner at Romanian Design Week.",
   "/punctoranj": "My architecture studio, and its website, live.",
-  "/": "A room in 3D, built with WebGL, to play with in the browser.",
-  "/dj": "Behind the decks for the first time. The page is coming soon.",
-  "/present": "The websites I’ve built most recently.",
+  "/a-web-gl-story": "A room in 3D, built with WebGL, to play with in the browser.",
+  "/dj-ing": "Behind the decks for the first time. The page is coming soon.",
+  "/building-websites": "The websites I’ve built most recently.",
 };
 
 const GAP = 24; // the least room between two titles, so neighbours never read as one phrase
@@ -137,8 +119,8 @@ function placeTitles(instances, now, ref, ppy, size) {
 /** Phones and tablets: no hover, a finger for a pointer. They get bigger text and buttons for the keys. */
 const TOUCH = "(hover: none) and (pointer: coarse)";
 
-const Axis = forwardRef(function Axis({ knobs, start = MAX, disabled = false, onTravel, onFit }, ref) {
-  // client-only (the harness loads without SSR), so the first render already knows
+const Axis = forwardRef(function Axis({ knobs, start = MAX, disabled = false, onTravel }, ref) {
+  // client-only (the homepage loads without SSR), so the first render already knows
   const [touch, setTouch] = useState(() => window.matchMedia(TOUCH).matches);
   useEffect(() => {
     const mq = window.matchMedia(TOUCH);
@@ -161,6 +143,10 @@ const Axis = forwardRef(function Axis({ knobs, start = MAX, disabled = false, on
   const [view, setView] = useState(() => ({ anchor: Math.round(start), now: nearest(start, knobs.mode, period)?.key }));
   const viewRef = useRef(view);
   viewRef.current = view;
+  // The anchor the DOM is laid out around right now. The frame loop offsets the track from this one,
+  // not from the anchor it just computed: React commits a new anchor's `left`s a task later (after
+  // that frame is painted), and offsetting early showed everything one year off for a frame.
+  const laidOut = useRef(view.anchor);
   const disabledRef = useRef(disabled);
   disabledRef.current = disabled;
 
@@ -271,7 +257,7 @@ const Axis = forwardRef(function Axis({ knobs, start = MAX, disabled = false, on
       const anchor = Math.round(s.pos);
       const nowI = nearest(s.pos, mode, MAX - MIN + gap);
       const nowKey = nowI && Math.abs(nowI.pos - s.pos) < 0.5 ? nowI.key : null;
-      if (track.current) track.current.style.transform = `translate3d(${(anchor - s.pos) * ppy}px, 0, 0)`;
+      if (track.current) track.current.style.transform = `translate3d(${(laidOut.current - s.pos) * ppy}px, 0, 0)`;
       const v = viewRef.current;
       if (v.anchor !== anchor || v.now !== nowKey) setView({ anchor, now: nowKey });
     };
@@ -279,13 +265,13 @@ const Axis = forwardRef(function Axis({ knobs, start = MAX, disabled = false, on
     return () => cancelAnimationFrame(raf);
   }, [ppy, snapTarget]);
 
-  // Drag anywhere on the page (not on harness chrome). A press that never moves is a tap: on an era
+  // Drag anywhere on the page (not on the /controls panel). A press that never moves is a tap: on an era
   // it travels, on the axis it glides there, and anywhere else it does nothing.
   useEffect(() => {
     const surface = root.current?.parentElement;
     if (!surface) return;
-    // Presses on harness chrome and on real buttons aren't drags (capturing them would swallow the click).
-    const chrome = (t) => t.closest?.(".proto-rail, .proto-toast, [class*='leva-'], button");
+    // Presses on the /controls panel and on real buttons aren't drags (capturing them would swallow the click).
+    const chrome = (t) => t.closest?.(".hd-rail, .hd-toast, [class*='leva-'], button");
     const down = (e) => {
       if (disabledRef.current || e.button !== 0 || chrome(e.target)) return;
       const s = m.current;
@@ -442,26 +428,11 @@ const Axis = forwardRef(function Axis({ knobs, start = MAX, disabled = false, on
   }, [anchor, now, knobs.mode, knobs.gap, knobs.yearPx, knobs.size, textPx]);
   drawn.current = { eras, textPx, needle: knobs.needle, ppy };
 
-  // What the lane has to clear, in axis px from the line: the needle's title above, its year and
-  // explanation below. Measured, so it holds for any text size and any explanation's line count.
+  // The new `left`s and the track's offset change in the same commit, so no frame mixes the two.
   useLayoutEffect(() => {
-    const el = root.current;
-    if (!el || !onFit) return;
-    const measure = () => {
-      const scale = el.getBoundingClientRect().height / el.offsetHeight; // the axis's current transform
-      const base = el.querySelector(".hd-axis__base")?.getBoundingClientRect();
-      if (!base || !scale) return;
-      const line = (base.top + base.bottom) / 2;
-      const era = el.querySelector('.hd-era[data-side="now"]');
-      const top = era?.querySelector(".hd-era__title").getBoundingClientRect().top ?? line;
-      const bottoms = [era?.querySelector(".hd-era__year"), el.querySelector(".hd-axis__about")].map((n) => n?.getBoundingClientRect().bottom ?? line);
-      onFit({ above: (line - top) / scale, below: (Math.max(...bottoms) - line) / scale });
-    };
-    measure();
-    window.addEventListener("resize", measure);
-    document.fonts?.ready.then(measure);
-    return () => window.removeEventListener("resize", measure);
-  }, [now, textPx, aboutPx, knobs.needle, knobs.size, onFit]);
+    laidOut.current = anchor;
+    if (track.current) track.current.style.transform = `translate3d(${(anchor - m.current.pos) * ppy}px, 0, 0)`;
+  }, [anchor, ppy]);
 
   const x = (pos) => `${(pos - anchor) * ppy}px`;
   const lo = ticks[0]?.y ?? anchor;

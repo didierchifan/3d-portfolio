@@ -1,0 +1,83 @@
+/* /a-web-gl-story: the room's way home, the same "‹ Home / page" crumbs as the other ink eras
+   (/teaching, /punctoranj), over the top-left of the canvas. Desktop: level with the CV button
+   (top 40px, 48px tall). Phones: just under the fixed top bar (88px). */
+
+.room-top {
+  --room-ink: #ebe9e4;
+  --room-muted: #9a978f;
+  --room-line-strong: rgb(235 233 228 / 0.5);
+  position: absolute;
+  top: 40px;
+  left: 20px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  color: var(--room-ink);
+  font-size: 14px;
+  /* the canvas keeps every drag that doesn't start on the link */
+  pointer-events: none;
+  transition: opacity 150ms ease;
+}
+
+/* stepping up to the dartboard: the game's own rail takes the top of the screen */
+.room-top[data-hidden] {
+  opacity: 0;
+  visibility: hidden;
+}
+
+/* The sidebar's top button (about me) opens its tooltip on this row, over the crumbs: while it is open,
+   on hover or in the first-visit walkthrough, the crumbs give way. */
+.room:has([data-top-row]:hover, [data-top-row][data-tooltip-open="true"]) .room-top {
+  opacity: 0;
+}
+
+.room-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  margin-left: -4px;
+  padding-right: 4px;
+  color: var(--room-muted);
+  text-decoration: none;
+  pointer-events: auto;
+  transition: color 150ms ease;
+}
+
+.room-sep {
+  color: var(--room-line-strong);
+}
+
+.room-heading {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.room-back:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .room-back:hover {
+    color: var(--room-ink);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .room-top,
+  .room-back {
+    transition: none;
+  }
+}
+
+/* the room's own phone breakpoint (Room.jsx's isMobile) */
+@media (max-width: 768px) {
+  .room-top {
+    top: 88px;
+  }
+}

@@ -1,4 +1,4 @@
-// PROTOTYPE — the name's square, left to its own devices. A port of punctoranj's logo dot
+// The name's square, left to its own devices. A port of punctoranj's logo dot
 // (src/motion/dot.ts, the logo top left): between short rests it hops, skips along, rocks on a
 // corner, tumbles, flips, stretches up for a look, and now and then leaps clean over the name to
 // the yard on the other side, and later back. Every move and every pause is drawn at random.

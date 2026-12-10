@@ -1,4 +1,4 @@
-// PROTOTYPE — Wake. Axis: velocity → rings over time. The Codrops click ripple, emitted along the
+// Wake. Axis: velocity → rings over time. The Codrops click ripple, emitted along the
 // pointer's path instead of on click: a fast sweep leaves strong rings, a resting pointer leaves none.
 const RIPPLES = 24;
 

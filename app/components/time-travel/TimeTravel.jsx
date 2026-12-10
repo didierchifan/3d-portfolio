@@ -1,28 +1,28 @@
 "use client";
 
-import dynamic from "next/dynamic";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import saved from "./travel.config.json";
 import { normalizeConfig } from "./config";
 import { ARRIVE_EVENT, READY_EVENT, TRAVELLING_ATTR, announceSettled } from "./ready";
-import { STATIONS, cleanPath, stationAt } from "./stations";
+import { cleanPath, stationAt } from "./stations";
 import TimeAxis from "./TimeAxis";
 import TravelCover from "./TravelCover";
 import "./time-travel.css";
 
 const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
-/** The saved look of the transition. Tune it with the panel on the pages in development; saving rewrites the file. */
+/** The saved look of the transition. Tune it in the lab (/lab/time-travel, dev only); saving rewrites the file. */
 const CONFIG = normalizeConfig(saved);
 
-/** The knobs, on the real pages. Development only: in production this is null and leva never ships with it. */
-const TravelTweaks = process.env.NODE_ENV === "development" ? dynamic(() => import("./TravelTweaks"), { ssr: false }) : null;
-/** The knobs show at /controls only: the room, with the panel on top. No other address shows them. */
-const CONTROLS_PATH = TravelTweaks ? "/controls" : null;
-const ROOM_PATH = "/";
-/** The era a path shows. In development /controls is the room's era too. */
-const eraAt = (path) => stationAt(CONTROLS_PATH && cleanPath(path) === CONTROLS_PATH ? ROOM_PATH : path);
+/**
+ * In development /controls is the homepage with its leva panel. A visit that starts there returns
+ * there: the eras' Home links lead back to /controls instead of "/", so a tuning session survives a trip.
+ */
+const CONTROLS_PATH = process.env.NODE_ENV === "development" ? "/controls" : null;
+const HOME_PATH = "/";
+/** The era a path shows; "/" and /controls are the homepage, which is no era. */
+const eraAt = stationAt;
 
 /** GSAP and the timeline builders load on idle or on intent, never with the room's first paint. */
 let enginePromise;
@@ -66,10 +66,9 @@ export default function TimeTravel({ children }) {
   const pathname = usePathname();
   const router = useRouter();
   const station = eraAt(pathname);
-  const tweaking = !!CONTROLS_PATH && cleanPath(pathname) === CONTROLS_PATH;
   const pathRef = useRef(pathname);
-  // Where the room is for this visit: a trip back to it from a /controls session lands on /controls.
-  const roomHref = useRef(ROOM_PATH);
+  // Where home is for this visit: "/", or /controls for a visit that started on the panel.
+  const homeHref = useRef(HOME_PATH);
   const page = useRef(null);
   const dim = useRef(null);
   const backdrop = useRef(null);
@@ -79,11 +78,6 @@ export default function TimeTravel({ children }) {
   const pushed = useRef(false);
   const arrival = useRef(null);
   const [trip, setTrip] = useState(null);
-  // The config the next trip uses: the saved one, or whatever the dev panel has tuned it to.
-  const config = useRef(CONFIG);
-  const speed = useRef(1);
-  const setConfig = useCallback((next) => (config.current = next), []);
-  const setSpeed = useCallback((next) => (speed.current = next), []);
 
   const warm = useCallback(() => {
     loadEngine()
@@ -94,7 +88,7 @@ export default function TimeTravel({ children }) {
   const travel = useCallback((to, { startYear } = {}) => {
     const from = eraAt(pathRef.current);
     if (busy.current || !from || !to || to.path === from.path) return false;
-    const href = to.path === ROOM_PATH ? roomHref.current : to.path;
+    const href = to.path;
     // Reduced motion: no cover, no fades. A plain navigation; the axis jumps to the new era.
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       router.push(href, { scroll: false });
@@ -102,7 +96,6 @@ export default function TimeTravel({ children }) {
     }
     busy.current = true;
     pushed.current = false;
-    // A trip keeps the config and speed it started with, so a knob moving mid-flight never mixes two.
     setTrip({
       id: Date.now(),
       from,
@@ -110,17 +103,10 @@ export default function TimeTravel({ children }) {
       href,
       startYear: startYear ?? axis.current?.getYear() ?? from.year,
       width: window.innerWidth,
-      config: config.current,
-      speed: speed.current,
+      config: CONFIG,
     });
     return true;
   }, [router]);
-
-  /** From the dev panel: travel to whichever era is not the current one. */
-  const travelOn = useCallback(() => {
-    const here = eraAt(pathRef.current);
-    if (here) travel(STATIONS.find((s) => s.path !== here.path));
-  }, [travel]);
 
   const end = useCallback(() => {
     busy.current = false;
@@ -133,7 +119,7 @@ export default function TimeTravel({ children }) {
   useEffect(() => {
     pathRef.current = pathname;
     const path = cleanPath(pathname);
-    if (path === ROOM_PATH || path === CONTROLS_PATH) roomHref.current = path;
+    if (path === HOME_PATH || path === CONTROLS_PATH) homeHref.current = path;
     const waiting = arrival.current;
     if (waiting && cleanPath(pathname) === waiting.path) waiting.resolve();
     else if (busy.current && !pushed.current) end();
@@ -157,6 +143,13 @@ export default function TimeTravel({ children }) {
       if (!link || link.closest(".tt-axis") || (link.target && link.target !== "_self") || link.hasAttribute("download")) return;
       const url = new URL(link.href, window.location.href);
       if (url.origin !== window.location.origin) return;
+      // Home, in a visit that started on /controls: back to the panel.
+      if (cleanPath(url.pathname) === HOME_PATH && homeHref.current !== HOME_PATH) {
+        e.preventDefault();
+        e.stopPropagation();
+        router.push(homeHref.current);
+        return;
+      }
       const to = eraAt(url.pathname);
       const from = eraAt(window.location.pathname);
       if (!to || !from || to === from) return;
@@ -167,7 +160,7 @@ export default function TimeTravel({ children }) {
     };
     document.addEventListener("click", onClick, true);
     return () => document.removeEventListener("click", onClick, true);
-  }, [travel]);
+  }, [travel, router]);
 
   useIsomorphicLayoutEffect(() => {
     if (!trip) return;
@@ -200,7 +193,6 @@ export default function TimeTravel({ children }) {
       const out = engine.buildOut(trip.config, ctx);
       revert = out.revert;
       timelines.push(out.timeline);
-      out.timeline.timeScale(trip.speed);
       // Swap the route the moment the cover hides the whole screen; the outro finishes over the load.
       out.timeline.call(
         () => {
@@ -222,12 +214,12 @@ export default function TimeTravel({ children }) {
       // The year has landed and the cover holds still: a heavy page may do its first work now.
       announceSettled();
 
-      await Promise.race([Promise.all([ready, delay((trip.config.hold * 1000) / trip.speed)]), delay(MAX_WAIT)]);
+      await Promise.race([Promise.all([ready, delay(trip.config.hold * 1000)]), delay(MAX_WAIT)]);
       if (!alive) return;
 
       const intro = engine.buildIn(trip.config, ctx);
       timelines.push(intro.timeline);
-      intro.timeline.timeScale(trip.speed).play();
+      intro.timeline.play();
       window.dispatchEvent(new Event(ARRIVE_EVENT));
       if (!(await engine.finished(intro.timeline)) || !alive) return;
       end();
@@ -267,15 +259,6 @@ export default function TimeTravel({ children }) {
           <div ref={dim} className="tt-dim" aria-hidden="true" />
           {trip && <TravelCover key={trip.id} ref={cover} trip={trip} config={trip.config} />}
           <TimeAxis ref={axis} current={station ?? trip.to} driven={!!trip} locked={!!trip} onSelect={travel} onIntent={warm} />
-          {TravelTweaks && tweaking && (
-            <TravelTweaks
-              initial={config.current}
-              slowmo={speed.current}
-              onChange={setConfig}
-              onSlowmo={setSpeed}
-              onTravel={travelOn}
-            />
-          )}
         </>
       )}
     </>

@@ -1,4 +1,4 @@
-/* PROTOTYPE — /proto/home-dither */
+/* The homepage (app/components/home): "/" and, with the leva panel, /controls */
 
 /* ---------- the page being judged ---------- */
 
@@ -424,9 +424,9 @@
   white-space: nowrap;
 }
 
-/* ---------- harness chrome (not part of the design) ---------- */
+/* ---------- /controls chrome (Tweaks.jsx; not part of the design) ---------- */
 
-.proto-rail {
+.hd-rail {
   position: fixed;
   left: 16px;
   bottom: 16px;
@@ -451,7 +451,7 @@
 /* On a phone the bottom belongs to the hint: the list goes up under the name and leva's bar, and
    under leva's panel. */
 @media (max-width: 640px) {
-  .proto-rail {
+  .hd-rail {
     top: 220px;
     bottom: auto;
     z-index: 999;
@@ -459,18 +459,18 @@
   }
 }
 
-.proto-rail-title {
+.hd-rail-title {
   padding: 6px 8px 4px;
   color: rgba(255, 255, 255, 0.45);
   font-size: 11px;
 }
 
-.proto-rail-empty {
+.hd-rail-empty {
   padding: 4px 8px 8px;
   color: rgba(255, 255, 255, 0.55);
 }
 
-.proto-rail-item {
+.hd-rail-item {
   height: 28px;
   padding: 0 8px;
   border: 0;
@@ -488,17 +488,17 @@
   transition: background-color 150ms ease-out, color 150ms ease-out;
 }
 
-.proto-rail-item:hover {
+.hd-rail-item:hover {
   background: rgba(255, 255, 255, 0.08);
   color: #fff;
 }
 
-.proto-rail-item:focus-visible {
+.hd-rail-item:focus-visible {
   outline: 2px solid rgba(255, 255, 255, 0.4);
   outline-offset: -2px;
 }
 
-.proto-toast {
+.hd-toast {
   position: fixed;
   right: 24px;
   bottom: 24px;
@@ -518,20 +518,20 @@
   pointer-events: none;
 }
 
-.proto-toast[data-show] {
+.hd-toast[data-show] {
   opacity: 1;
   transform: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .proto-toast {
+  .hd-toast {
     transition: none;
   }
 }
 
 /* leva: every setting's name on a line of its own, the control under it at the panel's full width, so
    no name gets cut. leva's class names are hashed; a row is the grid whose first cell holds a
-   label[for]. Scoped to this lab, so the other labs' panels keep leva's own layout. */
+   label[for]. Scoped to the homepage, so the labs' panels keep leva's own layout. */
 .hd-root div:has(> div > label[for]) {
   grid-template-columns: minmax(0, 1fr);
   row-gap: 4px;

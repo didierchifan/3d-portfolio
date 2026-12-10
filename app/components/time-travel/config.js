@@ -1,8 +1,7 @@
 /**
  * The transition is a pure function of one plain config object. Every taste decision is a knob here,
  * with tested bounds; the rules that make the idea itself live in engine.js and never change.
- * Production imports the saved travel.config.json; the panel /controls turns on (and the lab at
- * /lab/time-travel) writes it. The knob defaults below match that saved config, so a missing or
+ * Production imports the saved travel.config.json; the lab at /lab/time-travel writes it. The knob defaults below match that saved config, so a missing or
  * partial file still gets the same look.
  *
  * No GSAP in this module: the axis and the lab read it without loading the engine.

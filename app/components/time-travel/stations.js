@@ -5,6 +5,9 @@
  * range (where the ruler rests and trips aim). Year eras may fall inside a range.
  * `label` is how the era's time is written: "2018", or "2019–2022".
  * `short` is the label a station wears when it is not the current one.
+ * `path` is the era's name on the homepage's axis (`short`, camelCased: aWebGLStory, pingPong+6), in
+ * kebab-case: /a-web-gl-story, /ping-pong-6. Renaming an era renames its folder in app/ too, and the
+ * old address gets a redirect in next.config.mjs. "/" is the homepage, not an era.
  * `ready` is how the travel knows the page has arrived: "signal" waits for `signalTravelReady()`
  * (the room's first rendered frame), "image" waits for the page's priority image to decode, "paint"
  * waits only for the page's first frames (a page with nothing to load).
@@ -12,7 +15,7 @@
 const ERAS = [
   {
     year: 2018,
-    path: "/architecture",
+    path: "/m-arch",
     title: "Getting my architecture master degree",
     short: "M.Arch.",
     tone: "paper",
@@ -28,7 +31,7 @@ const ERAS = [
   },
   {
     year: 2020,
-    path: "/pingpong",
+    path: "/ping-pong-6",
     title: "Designing a ping-pong table for six",
     short: "PingPong+6",
     tone: "paper",
@@ -44,7 +47,7 @@ const ERAS = [
   },
   {
     year: 2022,
-    path: "/",
+    path: "/a-web-gl-story",
     title: "A WebGL Story",
     short: "A WebGL Story",
     tone: "ink",
@@ -52,7 +55,7 @@ const ERAS = [
   },
   {
     year: 2024,
-    path: "/dj",
+    path: "/dj-ing",
     title: "Started DJ-ing",
     short: "DJ-ing",
     tone: "ink",
@@ -60,7 +63,7 @@ const ERAS = [
   },
   {
     year: 2026,
-    path: "/present",
+    path: "/building-websites",
     title: "Building websites",
     short: "Building websites",
     tone: "paper",

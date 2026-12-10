@@ -224,6 +224,8 @@ export default function Navigation() {
             // style={{ backgroundColor: "#F5F5F7" }}
             data-tooltip="Read about me"
             data-tooltip-open={introIndex === 0}
+            // its tooltip opens on the row of the room's Home crumbs, which give way (room.css)
+            data-top-row=""
             className={navButtonClass(0)}
           >
             <Link href="./about-me">
