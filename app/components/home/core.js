@@ -3,6 +3,7 @@
 // swapped for a pointer model that each variant supplies, and a hole + dithered tube to fall through.
 import * as THREE from "three";
 import { axisView, seeded, stepTravel, travelling } from "./travel";
+import { CREST_GAP } from "./opening";
 
 export const SHAPES = ["square", "circle", "triangle", "diamond"];
 /**
@@ -70,6 +71,12 @@ uniform float uBeamDensity, uBeamSpread, uBeamInner, uBeamWidth, uBeamFade, uBea
 uniform float uBeamPrefill, uBeamHot, uBeamGain, uBeamBloom, uBeamHaze, uBeamSway, uBeamGrain, uBeamLevel;
 uniform float uBeamTaper, uBeamSoft, uBeamFog;
 uniform vec3  uBeamVoid, uBeamHazeCol, uBeamC1, uBeamC2, uBeamC3, uBeamC4;
+
+// the lock screen's ripple (opening.js): it runs out through the field from where the slide ended
+uniform vec4  uWave;      // where it set off (centred CSS px, y up), its front's radius (px), its strength (0 = none)
+uniform vec4  uWaveForm;  // its crests' width (px), their light, the bend (px), how many
+uniform vec3  uWaveCol;   // the colour the crests' dots take…
+uniform float uWaveTint;  // …and how much of it
 ${v.uniforms ?? ""}
 
 out vec4 fragColor;
@@ -120,6 +127,19 @@ float maskDiamond(vec2 p, float cov) {
 }
 
 ${v.glsl}
+
+// The ripple's height d CSS px from where it set off: a crest at its front, then crests CREST_GAP
+// widths behind it, each half the last.
+float waveAt(float d) {
+  float h = 0.0, a = 1.0;
+  for (int i = 0; i < 4; ++i) {
+    if (float(i) >= uWaveForm.w) break;
+    float x = (d - uWave.z + float(i) * ${CREST_GAP.toFixed(2)} * uWaveForm.x) / uWaveForm.x;
+    h += a * exp(-x * x);
+    a *= 0.5;
+  }
+  return h * uWave.w;
+}
 
 // The tube's axis drifts sideways with depth, so the far end wanders; near walls stay centred.
 vec2 bendAt(float rd) {
@@ -257,7 +277,15 @@ void main() {
 
   // dot grid: screen-sized in the tube; on the plane it can grow with the approach
   float gz = tube ? 1.0 : pow(zoom, uDotZoom);
-  vec2 frag = tube ? p0 : warp(p0) / gz;
+  // the ripple bends the grid as a lens would: a crest's dots swell outwards from its middle
+  vec2 pw = p0;
+  if (uWave.w > 0.0 && !tube) {
+    vec2 rel = p0 / uDpr - uWave.xy;
+    float d = max(length(rel), 1e-3);
+    float hw = 0.5 * uWaveForm.x;
+    pw -= rel / d * uWaveForm.z * uDpr * (waveAt(d - hw) - waveAt(d + hw));
+  }
+  vec2 frag = tube ? p0 : warp(pw) / gz;
 
   float px = uPixelSize;
   vec2 dotId = floor(frag / px);
@@ -305,6 +333,12 @@ void main() {
     float base = fbm(world / uResolution.y + uSeedOff.xy, uTime) * 0.5 + mix(uLevel, uClearLevel, clear);
     feed = mix(affect(base, sScreen / uDpr, frag), base, clear * uClearCalm);
     if (uHoleR > 0.0) feed += uRim * exp(-pow((length(world / uDpr) - uHoleR) / uRimW, 2.0));
+    // the ripple's crests light the dots they cross (read per cell, like the clearings) and tint them
+    if (uWave.w > 0.0) {
+      float h = waveAt(length(sScreen / uDpr - uWave.xy));
+      feed += uWaveForm.y * h;
+      ink = mix(ink, uWaveCol, uWaveTint * clamp(h, 0.0, 1.0));
+    }
   }
 
   float cov = step(0.5, feed + Bayer8(frag / px) - 0.5);
@@ -326,9 +360,13 @@ void main() {
 /**
  * Mounts the field on `canvas`. `look`, `params`, `knobs` are mutable objects the panel writes into;
  * the loop reads them every frame, so a slider never re-renders React. `travel` is the dive state.
+ * `readable` keeps the last frame in the canvas between frames, for what pictures the page from
+ * outside the loop (the phone's LiquidGlass: the slide and the clear glass keys); otherwise a read
+ * between frames gets an empty canvas. `knobs.wave` and `knobs.opening` play the lock screen's
+ * ripple (opening.js).
  */
-export function createDither({ canvas, variant, look, params, knobs, travel, onFrame }) {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: "high-performance" });
+export function createDither({ canvas, variant, look, params, knobs, travel, onFrame, readable = false }) {
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: "high-performance", preserveDrawingBuffer: readable });
   const scene = new THREE.Scene();
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 
@@ -364,6 +402,7 @@ export function createDither({ canvas, variant, look, params, knobs, travel, onF
     uBeamTaper: f(0.7), uBeamSoft: f(1.6), uBeamFog: f(0.6),
     uBeamVoid: f(new THREE.Vector3()), uBeamHazeCol: f(new THREE.Vector3()), uBeamC1: f(new THREE.Vector3()),
     uBeamC2: f(new THREE.Vector3()), uBeamC3: f(new THREE.Vector3()), uBeamC4: f(new THREE.Vector3()),
+    uWave: f(new THREE.Vector4()), uWaveForm: f(new THREE.Vector4(40, 0, 0, 1)), uWaveCol: f(new THREE.Vector3()), uWaveTint: f(0),
   };
 
   const size = { w: 1, h: 1, dpr: 1, pixel: 4 };
@@ -537,6 +576,27 @@ export function createDither({ canvas, variant, look, params, knobs, travel, onF
       if (b) v.set(b.x - size.w / 2, size.h / 2 - b.y, b.w, b.h);
       else v.set(0, 0, 0, 0);
     });
+
+    // The lock screen's ripple: Home.jsx sets knobs.wave (client px, and the time on the page's clock)
+    // as the slide ends; it runs out at its speed, fading as its front nears the farthest corner.
+    const wave = knobs.wave;
+    const o = knobs.opening;
+    u.uWave.value.w = 0;
+    if (wave && o) {
+      const age = (now - wave.at) / 1000 - o.delay / 1000;
+      const front = Math.max(age, 0) * o.speed;
+      const x = wave.x - size.w / 2;
+      const y = size.h / 2 - wave.y;
+      const far = Math.hypot(size.w / 2 + Math.abs(x), size.h / 2 + Math.abs(y)) * o.reach;
+      if (front >= far) knobs.wave = null;
+      else if (age > 0) {
+        const fade = Math.min(1, Math.max(0, (front - 0.6 * far) / (0.4 * far)));
+        u.uWave.value.set(x, y, front, Math.min(age / 0.12, 1) * (1 - fade * fade * (3 - 2 * fade)));
+        u.uWaveForm.value.set(o.width, o.light, o.bend, Math.round(o.rings));
+        hexToVec3(o.color, u.uWaveCol.value);
+        u.uWaveTint.value = o.tint;
+      }
+    }
 
     // During a trip the field stops answering the pointer.
     const p = travelling(travel) ? Object.assign(away, pointer, { inside: false, moved: 0 }) : pointer;

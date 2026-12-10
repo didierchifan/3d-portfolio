@@ -2,7 +2,8 @@ import { Archivo, Inter } from "next/font/google";
 import "./globals.css";
 import TimeTravel from "./components/time-travel/TimeTravel";
 
-const inter = Inter({ subsets: ["latin"] });
+// Also as --font-inter, for text inside pages that set their own face (the homepage's slide).
+const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
 
 // The time travel's display face: its width axis lets a year squeeze and stretch. Not preloaded; the
 // travel engine fetches it on idle, before the first trip.
@@ -22,7 +23,7 @@ export const metadata = {
 export default function RootLayout({ children }) {
   return (
     <html lang="en" className={archivo.variable}>
-      <body className={inter.className}>
+      <body className={`${inter.className} ${inter.variable}`}>
         <TimeTravel>{children}</TimeTravel>
       </body>
     </html>

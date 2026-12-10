@@ -6,6 +6,7 @@ import { dotLife } from "./dot";
 
 /** One of the dot's units, in em: the dot is 6 across (14.4px at the name's 40px). Matches --u in home.css. */
 const UNIT_EM = 0.06;
+const WORD = "Didier";
 
 const Name = forwardRef(function Name({ hidden = false, knobs }, ref) {
   const box = useRef(null);
@@ -44,11 +45,19 @@ const Name = forwardRef(function Name({ hidden = false, knobs }, ref) {
       }}
       className="hd-name"
       data-hidden={hidden ? "" : undefined}
+      aria-label={WORD}
     >
       {/* the square: an empty inline-block sits on the baseline; it takes no room, the yards do */}
-      <span ref={dot} className="hd-name__dot" aria-hidden="true" />
-      {/* sentence case in the source; the CSS sets it in capitals */}
-      <span className="hd-name__word">Didier</span>
+      <span ref={dot} className="hd-name__dot hd-name__mover" aria-hidden="true" />
+      {/* sentence case in the source; the CSS sets it in capitals. A box per letter, for the lock
+          screen, which lifts them one by one (Home.jsx); read whole, from the label. */}
+      <span className="hd-name__word" aria-hidden="true">
+        {[...WORD].map((letter, i) => (
+          <span key={i} className="hd-name__letter hd-name__mover">
+            {letter}
+          </span>
+        ))}
+      </span>
     </h1>
   );
 });

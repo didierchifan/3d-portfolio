@@ -9,6 +9,7 @@ import { SHAPES } from "./core";
 import { BEAMS, TRAVEL, TUNNEL } from "./travel";
 import { AXIS } from "./Axis";
 import { DOT } from "./dot";
+import { OPENING } from "./opening";
 import { LOOK_KEYS, VARIANTS, pick } from "./settings";
 
 /** The dev-only endpoint that writes config.json and saved.json (app/controls/save/route.js). */
@@ -151,6 +152,12 @@ export default function Tweaks({ home, index, params }) {
     ...transient(TUNNEL, knobs.current.tunnel),
     "copy tunnel": button(() => copyConfig("Tunnel", { ...knobs.current.tunnel })),
   }));
+  // the phone's lock screen opening; "lock again" shows it here too, on any screen
+  const [, setOpening] = useControls("Opening", () => ({
+    ...transient(OPENING, knobs.current.opening),
+    "lock again": button(() => home.relock()),
+    "copy opening": button(() => copyConfig("Opening", { ...knobs.current.opening })),
+  }));
   // read only when Travel › ride is "beams"; always shown, so the panel keeps its layout
   const [, setBeams] = useControls("Beams", () => ({
     ...transient(BEAMS, knobs.current.beams),
@@ -167,10 +174,11 @@ export default function Tweaks({ home, index, params }) {
       if (c.travel) setTravel(pick(c.travel, TRAVEL));
       if (c.tunnel) setTunnel(pick(c.tunnel, TUNNEL));
       if (c.beams) setBeams(pick(c.beams, BEAMS));
+      if (c.opening) setOpening(pick(c.opening, OPENING));
       // another model's knobs load as its folder mounts (VariantControls)
       if (c.pointer && c.variant === VARIANTS[indexRef.current].name) setVariantRef.current?.(c.pointer);
     },
-    [setLook, setAxis, setDot, setTravel, setTunnel, setBeams],
+    [setLook, setAxis, setDot, setTravel, setTunnel, setBeams, setOpening],
   );
   home.mirror.current = mirror;
   // After leva's own mount (which hands its remembered values to the homepage): the homepage's values.

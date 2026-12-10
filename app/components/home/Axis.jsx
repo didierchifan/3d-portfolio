@@ -3,7 +3,12 @@
 // Drag anywhere (or scroll) to slide it under the needle; let go and it coasts, then springs onto an
 // era. Tap an era to travel there. Positions are in "axis years"; in loop mode the eras repeat.
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import { STATIONS } from "@/app/components/time-travel/stations";
+
+// The phone's buttons are LiquidGlass's (app/components/liquid-glass). Fetched only on touch screens,
+// where they're drawn; the glass engine is shared with the lock screen's slide.
+const GlassButton = dynamic(() => import("@/app/components/liquid-glass/glass-button").then((m) => m.GlassButton), { ssr: false });
 
 const ERAS = STATIONS.filter((s) => !s.range);
 const MIN = Math.min(...ERAS.map((s) => s.year));
@@ -117,7 +122,7 @@ function placeTitles(instances, now, ref, ppy, size) {
 }
 
 /** Phones and tablets: no hover, a finger for a pointer. They get bigger text and buttons for the keys. */
-const TOUCH = "(hover: none) and (pointer: coarse)";
+export const TOUCH = "(hover: none) and (pointer: coarse)";
 
 const Axis = forwardRef(function Axis({ knobs, start = MAX, disabled = false, onTravel }, ref) {
   // client-only (the homepage loads without SSR), so the first render already knows
@@ -209,7 +214,7 @@ const Axis = forwardRef(function Axis({ knobs, start = MAX, disabled = false, on
         lit.current = next;
       },
       getNow: () => nearest(m.current.pos, k.current.mode, MAX - MIN + k.current.gap),
-      /** The how-to line, so the field can clear the dots under it. */
+      /** The how-to line, so the field can clear the dots under it. (Not a phone's keys: their clear glass bends the dots.) */
       hintEl: () => hint.current,
     }),
     [],
@@ -493,47 +498,89 @@ const Axis = forwardRef(function Axis({ knobs, start = MAX, disabled = false, on
       <p className="hd-sr" aria-live="polite">
         {nowEra ? `${nowEra.s.year}, ${nowEra.s.title}. ${ABOUT[nowEra.s.path] ?? ""}` : ""}
       </p>
-      {/* Sentence case in the source; the CSS sets it in capitals. A phone has no keys, so it gets its own copy. */}
-      <p ref={hint} className="hd-hint" data-hidden={disabled ? "" : undefined}>
-        <span className="hd-hint__keys">
-          <span>Drag, scroll or use the arrow keys</span>
-          <span>Click or Enter to travel</span>
-        </span>
-        <span className="hd-hint__touch">
-          <span>Drag to move</span>
-          <span>Tap an era to travel</span>
-        </span>
-      </p>
-      {/* Phones only: no keys there, so the keys become thumb-sized buttons. ← → in the bottom corners
-          step between eras; travel sits on top of →, where the thumb already is. */}
-      <button type="button" className="hd-btn" data-at="prev" disabled={disabled} aria-label="Previous era" onClick={() => step(-1)}>
-        <Icon>
-          <path d="m12 19-7-7 7-7" />
-          <path d="M19 12H5" />
-        </Icon>
-      </button>
-      <button type="button" className="hd-btn" data-at="next" disabled={disabled} aria-label="Next era" onClick={() => step(1)}>
-        <Icon>
-          <path d="M5 12h14" />
-          <path d="m12 5 7 7-7 7" />
-        </Icon>
-      </button>
-      <button
-        type="button"
-        className="hd-btn"
-        data-at="go"
-        disabled={disabled}
-        aria-label={nowEra ? `Travel to ${nowEra.s.title}, ${nowEra.s.year}` : "Travel to the era at the needle"}
-        onClick={travelHere}
-      >
-        {/* an arrow dropping into the hole the trip falls through */}
-        <Icon>
-          <path d="M12 3v10.5" />
-          <path d="m7.5 9 4.5 4.5L16.5 9" />
-          <ellipse cx="12" cy="19" rx="8" ry="2.5" />
-        </Icon>
-      </button>
+      {touch ? (
+        // Phones: in the lock screen slide's place, ← and → at its ends, travel over ←, the how-to
+        // line beside travel. No keys on a phone, so the keys become discs of clear glass that bend
+        // the field behind them (`live`: it moves, so they read it every frame while they show).
+        // `dark`: their glass's look on this dark page.
+        <div className="hd-dock dark">
+          <Hint ref={hint} hidden={disabled} />
+          <GlassButton
+            size="lg"
+            live={!disabled}
+            tint={KEY_TINT}
+            className={`${KEY} hd-key--travel`}
+            data-hidden={disabled ? "" : undefined}
+            disabled={disabled}
+            aria-label={nowEra ? `Travel to ${nowEra.s.title}, ${nowEra.s.year}` : "Travel to the era at the needle"}
+            onClick={travelHere}
+          >
+            {/* an arrow dropping into the hole the trip falls through */}
+            <Icon>
+              <path d="M12 3v10.5" />
+              <path d="m7.5 9 4.5 4.5L16.5 9" />
+              <ellipse cx="12" cy="19" rx="8" ry="2.5" />
+            </Icon>
+          </GlassButton>
+          <GlassButton
+            size="lg"
+            live={!disabled}
+            tint={KEY_TINT}
+            className={`${KEY} hd-key--prev`}
+            data-hidden={disabled ? "" : undefined}
+            disabled={disabled}
+            aria-label="Previous era"
+            onClick={() => step(-1)}
+          >
+            <Icon>
+              <path d="m12 19-7-7 7-7" />
+              <path d="M19 12H5" />
+            </Icon>
+          </GlassButton>
+          <GlassButton
+            size="lg"
+            live={!disabled}
+            tint={KEY_TINT}
+            className={`${KEY} hd-key--next`}
+            data-hidden={disabled ? "" : undefined}
+            disabled={disabled}
+            aria-label="Next era"
+            onClick={() => step(1)}
+          >
+            <Icon>
+              <path d="M5 12h14" />
+              <path d="m12 5 7 7-7 7" />
+            </Icon>
+          </GlassButton>
+        </div>
+      ) : (
+        <Hint ref={hint} hidden={disabled} />
+      )}
     </>
+  );
+});
+
+/**
+ * A key on the phone: a 48px disc of clear glass, the size of the lock screen's thumb. Disabled, it is
+ * hidden (home.css), so the glass's own dimming never shows.
+ */
+const KEY = "hd-key w-12 !px-0 [&_svg]:!size-5";
+/** How much of the glass's dark tint covers the field it bends (the kit's default, 0.6, hides the dots). */
+const KEY_TINT = 0.2;
+
+/** How to use it. Sentence case in the source; the CSS sets it in capitals. A phone has no keys, so it gets its own copy. */
+const Hint = forwardRef(function Hint({ hidden }, ref) {
+  return (
+    <p ref={ref} className="hd-hint" data-hidden={hidden ? "" : undefined}>
+      <span className="hd-hint__keys">
+        <span>Drag, scroll or use the arrow keys</span>
+        <span>Click or Enter to travel</span>
+      </span>
+      <span className="hd-hint__touch">
+        <span>Drag to move</span>
+        <span>Tap an era to travel</span>
+      </span>
+    </p>
   );
 });
 

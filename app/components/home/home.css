@@ -222,13 +222,14 @@
   --yard: calc(38 * var(--u));
   position: fixed;
   top: calc(12px + env(safe-area-inset-top));
-  left: 50%;
+  left: 0;
+  right: 0;
   z-index: 1;
-  margin: 0;
+  width: max-content;
+  margin: 0 auto;
   /* room above for the leap: the dot tops out about 60 units over the baseline (line-height 1
      puts the baseline 0.86em down in JetBrains Mono) */
   padding-top: calc(60 * var(--u) - 0.86em);
-  transform: translateX(-50%);
   color: #fff;
   font-size: 40px; /* the dot (6 units of 0.06em) is 14.4px */
   font-weight: 700;
@@ -238,6 +239,9 @@
   white-space: nowrap;
   pointer-events: none;
   transition: opacity 200ms ease;
+  /* How far the lock screen lowers each letter and the dot: the word's line (the dot's leap room
+     above it is empty) on the screen's middle, as the axis's line will be. */
+  --hd-drop: max(0px, calc(50dvh - 12px - env(safe-area-inset-top) - 60 * var(--u) + 0.36em));
 }
 
 .hd-name[data-hidden] {
@@ -260,8 +264,20 @@
   padding: 0 calc(var(--yard) - 0.1em) 0 var(--yard);
 }
 
+/* a box per letter, each with its tracking, so the word sets as one line of text did */
+.hd-name__letter {
+  display: inline-block;
+}
+
+/* The dot and each letter rise from the lock screen on their own (see there): Home.jsx sets when
+   (--hd-at), for how long (--hd-rise) and how (--hd-ease) as the slide ends (opening.js). */
+.hd-name__mover {
+  transition: translate var(--hd-rise, 700ms) var(--hd-ease, cubic-bezier(0.645, 0.045, 0.355, 1)) var(--hd-at, 0ms);
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .hd-name {
+  .hd-name,
+  .hd-name__mover {
     transition: none;
   }
 }
@@ -313,72 +329,151 @@
   }
 }
 
-/* Phones: the keys as buttons. ← and → in the bottom corners (their centres level with the hint's),
-   travel stacked on →. The site's paper grey with ink icons. */
-.hd-btn {
-  --hd-edge: 16px;
+/* ---------- phones: the bottom ----------
+   One place along the bottom, 20px in from the sides: first the lock screen's slide (Unlock.jsx), then,
+   once it is slid, the dock (Axis.jsx): its buttons where the slide's thumb was at either end, travel
+   over ←, the how-to line beside travel. */
+.hd-unlock,
+.hd-dock {
   position: fixed;
+  left: calc(20px + env(safe-area-inset-left));
+  right: calc(20px + env(safe-area-inset-right));
+  bottom: calc(24px + env(safe-area-inset-bottom));
+  max-width: 400px; /* a tablet's is a phone's, centred */
+  margin-inline: auto;
+}
+
+/* The keys are 48px discs, the size of the slide's thumb and where it sits in its 56px track: 4px in
+   from the box's ends and bottom. So → is where the thumb ends, where the unlock's ring opened. */
+.hd-dock {
   z-index: 1;
-  display: none;
-  place-items: center;
-  width: 48px;
-  height: 48px;
-  padding: 0;
-  border: 0;
-  border-radius: 12px;
-  background: #ebe9e4;
-  color: #181818;
-  box-shadow:
-    0 1px 2px rgba(0, 0, 0, 0.3),
-    0 6px 16px rgba(0, 0, 0, 0.28);
-  cursor: pointer;
-  touch-action: manipulation;
-  -webkit-tap-highlight-color: transparent;
-  transition:
-    transform 150ms ease-out,
-    opacity 200ms ease;
+  display: grid;
+  grid-template-columns: 48px 1fr 48px;
+  grid-template-rows: 48px 48px;
+  grid-template-areas:
+    "travel hint ."
+    "prev . next";
+  row-gap: 12px;
+  padding: 0 4px 4px;
+  pointer-events: none; /* the keys take presses, not the box between them */
 }
 
-.hd-btn[data-at="prev"] {
-  left: calc(var(--hd-edge) + env(safe-area-inset-left));
-  bottom: calc(var(--hd-edge) + env(safe-area-inset-bottom));
+.hd-dock > .hd-hint {
+  grid-area: hint;
+  place-self: center;
+  position: static;
+  width: auto;
+  max-width: none;
+  transform: none;
 }
 
-.hd-btn[data-at="next"] {
-  right: calc(var(--hd-edge) + env(safe-area-inset-right));
-  bottom: calc(var(--hd-edge) + env(safe-area-inset-bottom));
+.hd-key {
+  pointer-events: auto;
+  cursor: default;
+  transition: opacity 200ms ease;
 }
 
-/* on top of →, 8px above it */
-.hd-btn[data-at="go"] {
-  right: calc(var(--hd-edge) + env(safe-area-inset-right));
-  bottom: calc(var(--hd-edge) + 48px + 8px + env(safe-area-inset-bottom));
+.hd-key--travel {
+  grid-area: travel;
 }
 
-.hd-btn:active {
-  transform: scale(0.96);
+.hd-key--prev {
+  grid-area: prev;
 }
 
-.hd-btn:focus-visible {
-  outline: 2px solid rgba(255, 255, 255, 0.6);
-  outline-offset: 2px;
+.hd-key--next {
+  grid-area: next;
 }
 
-/* gone with the axis while travelling */
-.hd-btn:disabled {
+/* gone with the axis while travelling (and on the lock screen); over the glass's own disabled look */
+.hd-dock .hd-key[data-hidden] {
   opacity: 0;
   pointer-events: none;
 }
 
-@media (hover: none) and (pointer: coarse) {
-  .hd-btn {
-    display: grid;
+@media (prefers-reduced-motion: reduce) {
+  .hd-hint,
+  .hd-key {
+    transition: none;
   }
 }
 
+/* ---------- phones: the lock screen (Home.jsx) ----------
+   They open as the first iPhones did: the field, the name in the middle, and the slide along the
+   bottom. The axis, its hint and its buttons wait until it is slid ("locked", "opening"). Slid, a
+   ripple runs out through the field from the thumb and lifts the letters to their place at the top,
+   one by one ("opening"); then the slide drops away as the axis settles into the middle the name
+   has left ("open"). */
+
+/* The letters and the dot sit on the screen's middle. Only they move: the h1 and the field's
+   clearing under it stay at the top. Leaving this state, .hd-name__mover's transition carries each
+   one up in its turn. */
+.hd-root[data-lock="locked"] .hd-name__mover {
+  translate: 0 var(--hd-drop);
+}
+.hd-unlock {
+  z-index: 2;
+  /* The slide's lg track, about the old iPhone's proportions (279 × 47pt on a 320pt screen). Set here
+     so its clearing is in place before the slide has loaded. */
+  height: 56px;
+  font-family: var(--font-inter), system-ui, sans-serif;
+  cursor: default;
+}
+
+/* fades up once loaded */
+.hd-unlock [role="slider"] {
+  animation: hd-unlock-in 400ms cubic-bezier(0.23, 1, 0.32, 1) backwards;
+}
+
+@keyframes hd-unlock-in {
+  from {
+    opacity: 0;
+    translate: 0 12px;
+  }
+}
+
+.hd-root[data-lock="open"] .hd-unlock {
+  opacity: 0;
+  translate: 0 16px;
+  pointer-events: none;
+  transition:
+    opacity 250ms ease-in,
+    translate 250ms ease-in;
+}
+
+.hd-root[data-lock="locked"] .hd-axis,
+.hd-root[data-lock="opening"] .hd-axis {
+  visibility: hidden;
+}
+
+/* The axis settles in from a little nearer, as the iPhone's icons did. `scale` and an animation, not
+   transform and opacity: the dive writes those on the element every frame. */
+.hd-root[data-lock="open"] .hd-axis {
+  animation: hd-axis-in 700ms cubic-bezier(0.23, 1, 0.32, 1) backwards;
+}
+
+@keyframes hd-axis-in {
+  from {
+    opacity: 0;
+    scale: 1.1;
+  }
+}
+
+/* the hint and the keys come in where the slide was, once it has gone */
+.hd-root[data-lock="open"] .hd-hint,
+.hd-root[data-lock="open"] .hd-key {
+  transition-delay: 200ms;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .hd-hint,
-  .hd-btn {
+  .hd-unlock [role="slider"],
+  .hd-root[data-lock="open"] .hd-axis {
+    animation: none;
+  }
+
+  .hd-root[data-lock="open"] .hd-unlock,
+  .hd-root[data-lock="open"] .hd-hint,
+  .hd-root[data-lock="open"] .hd-key {
     transition: none;
   }
 }
