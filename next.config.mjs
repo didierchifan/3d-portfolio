@@ -3,6 +3,17 @@ const nextConfig = {
   transpilePackages: ["three"],
   reactStrictMode: true,
   swcMinify: true,
+  // The Merry X-mas AR cards (github.com/didierchifan/merry-xmas-26) are their own Vercel project,
+  // proxied here. Their QR codes encode didierchifan.com/merry-x-mas, so this path must stay.
+  // `:path*` also matches /merry-x-mas itself.
+  async rewrites() {
+    return [
+      {
+        source: "/merry-x-mas/:path*",
+        destination: "https://merry-xmas-26.vercel.app/merry-x-mas/:path*",
+      },
+    ];
+  },
   webpack: (config) => {
     //webpack rule for handling GLSL files
     config.module.rules.push({
