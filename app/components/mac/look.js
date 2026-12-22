@@ -1,0 +1,145 @@
+// The Macintosh on the homepage's axis: every taste decision, with bounds that were tried at both ends.
+// The lab (/lab/mac, dev only) tunes them and saves look.json; normalizeLook clamps whatever it reads.
+//
+// What never changes (the rules) lives in the code instead: the case's proportions (shader.js), a
+// 512 × 342 one-bit screen, Atkinson on the screen and Bayer on the body, and a dive that ends with the
+// screen exactly covering the viewport.
+
+export const SCHEMA = {
+  stage: {
+    size: { value: 0.25, min: 0.15, max: 0.6, step: 0.01, label: "size (share of height)" },
+    lift: { value: 34, min: -240, max: 240, step: 1, label: "lift over the axis (px)" },
+    yaw: { value: -24, min: -60, max: 60, step: 1, label: "turn (°)" },
+    pitch: { value: 8, min: -10, max: 30, step: 0.5, label: "look down (°)" },
+    fov: { value: 26, min: 12, max: 60, step: 1, label: "lens (° fov)" },
+    follow: { value: 4, min: 0, max: 15, step: 0.5, label: "turns to pointer (°)" },
+    axisLabels: { value: false, label: "axis labels at the needle" },
+  },
+  body: {
+    tint: { value: 0, min: 0, max: 1, step: 0.01, label: "field ink → plastic" },
+    age: { value: 0.35, min: 0, max: 1, step: 0.01, label: "plastic new → aged" },
+    lightAz: { value: 40, min: -90, max: 90, step: 1, label: "light from (°)" },
+    lightEl: { value: 50, min: 0, max: 85, step: 1, label: "light height (°)" },
+    ambient: { value: 0.14, min: 0, max: 0.6, step: 0.01, label: "ambient" },
+    contrast: { value: 1.3, min: 0.5, max: 2.5, step: 0.01, label: "body contrast" },
+    level: { value: 0, min: -0.4, max: 0.4, step: 0.01, label: "body level" },
+    rim: { value: 0.3, min: 0, max: 1, step: 0.01, label: "rim light" },
+    ao: { value: 0.75, min: 0, max: 1, step: 0.01, label: "crevice shade" },
+    dot: { value: 0, min: 0, max: 8, step: 1, label: "dot, css px (0 = the field's)" },
+    snap: { value: false, label: "8×8 cells (the field's blocks)" },
+    halo: { value: 0.7, min: 0, max: 1, step: 0.01, label: "clearing round it" },
+    haloWidth: { value: 0.04, min: 0.005, max: 0.2, step: 0.005, label: "clearing width" },
+  },
+  screen: {
+    content: { value: "card", options: ["card", "page", "card, then page"], label: "shows" },
+    polarity: { value: "era", options: ["era", "mac"], label: "polarity" },
+    yearSize: { value: 0.42, min: 0.2, max: 0.62, step: 0.01, label: "year (share of height)" },
+    titleSize: { value: 0.24, min: 0.1, max: 0.45, step: 0.01, label: "title (share of year)" },
+    phosphor: { value: "#e6eef0", label: "phosphor" },
+    glass: { value: "#0b0d0e", label: "glass" },
+    contrast: { value: 1.15, min: 0.5, max: 2.5, step: 0.01, label: "dither contrast" },
+    bias: { value: 0, min: -0.3, max: 0.3, step: 0.01, label: "dither level" },
+    glow: { value: 0.5, min: 0, max: 1.5, step: 0.01, label: "phosphor glow" },
+    curve: { value: 0.1, min: 0, max: 0.3, step: 0.005, label: "tube bulge" },
+    corner: { value: 0.5, min: 0, max: 2, step: 0.05, label: "raster corners (cm)" },
+    glare: { value: 0.25, min: 0, max: 1, step: 0.01, label: "glass glare" },
+    scan: { value: 0.15, min: 0, max: 0.6, step: 0.01, label: "scan lines" },
+    sweep: { value: 320, min: 0, max: 1500, step: 10, label: "redraw sweep (ms)" },
+    pageAfter: { value: 900, min: 200, max: 4000, step: 50, label: "page after card (ms)" },
+  },
+  dive: {
+    ms: { value: 2600, min: 800, max: 8000, step: 50, label: "dive (ms)" },
+    turn: { value: 0.55, min: 0.1, max: 1, step: 0.01, label: "faces the screen by" },
+    ease: { value: 2.6, min: 1, max: 6, step: 0.1, label: "push ease (power)" },
+    flatten: { value: 0.6, min: 0, max: 0.98, step: 0.01, label: "glass flattens from" },
+    resolveFrom: { value: 0.8, min: 0.3, max: 0.98, step: 0.01, label: "resolves from" },
+    resolve: { value: "bayer", options: ["bayer", "sweep", "fade"], label: "resolve style" },
+    hold: { value: 700, min: 0, max: 4000, step: 50, label: "hold inside (ms)" },
+    back: { value: 1100, min: 0, max: 4000, step: 50, label: "back out (ms, 0 = cut)" },
+  },
+};
+
+export const GROUPS = Object.keys(SCHEMA);
+
+/**
+ * What a new seed varies: the look, not the layout or the timing. Narrower than the sliders, so a
+ * fresh variation is always a plausible one. "sign" flips the value's sign at random.
+ */
+const DICE = {
+  stage: { yaw: [12, 38, "sign"], pitch: [3, 16] },
+  body: { lightAz: [-75, 75], lightEl: [18, 62], ambient: [0.06, 0.3], contrast: [0.9, 1.8], rim: [0.05, 0.6], ao: [0.4, 1], age: [0, 1] },
+  screen: { contrast: [0.9, 1.5], glow: [0.2, 0.9], curve: [0.03, 0.18], glare: [0.1, 0.55], scan: [0, 0.3] },
+};
+
+const isHex = (v) => typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v);
+const roundTo = (v, step) => {
+  const decimals = Math.max(0, -Math.floor(Math.log10(step)));
+  return Number((Math.round(v / step) * step).toFixed(decimals));
+};
+
+function normalizeValue(spec, raw) {
+  if (spec.options) return spec.options.includes(raw) ? raw : spec.value;
+  if (typeof spec.value === "boolean") return typeof raw === "boolean" ? raw : spec.value;
+  if (typeof spec.value === "string") return isHex(raw) ? raw.toLowerCase() : spec.value;
+  const n = Number(raw);
+  if (!Number.isFinite(n)) return spec.value;
+  return roundTo(Math.min(spec.max, Math.max(spec.min, n)), spec.step);
+}
+
+/** A complete, in-bounds look from anything (a saved file, a partial object, nothing). */
+export function normalizeLook(raw = {}) {
+  const look = { seed: Number.isInteger(raw?.seed) ? raw.seed : 1 };
+  for (const group of GROUPS) {
+    look[group] = {};
+    for (const [key, spec] of Object.entries(SCHEMA[group])) look[group][key] = normalizeValue(spec, raw?.[group]?.[key]);
+  }
+  return look;
+}
+
+export const DEFAULT_LOOK = normalizeLook({});
+
+// ---------- the panel's flat keys (leva wants one namespace): stage + size → stageSize ----------
+
+const flatKey = (group, key) => group + key[0].toUpperCase() + key.slice(1);
+
+export const FLAT = GROUPS.flatMap((group) => Object.keys(SCHEMA[group]).map((key) => ({ group, key, flat: flatKey(group, key), spec: SCHEMA[group][key] })));
+
+/** A look → the panel's values. */
+export const toValues = (look) => Object.fromEntries(FLAT.map(({ group, key, flat }) => [flat, look[group][key]]));
+
+/** The panel's values (and a seed) → a look. */
+export function toLook(values, seed) {
+  const raw = { seed };
+  for (const { group, key, flat } of FLAT) (raw[group] ??= {})[key] = values[flat];
+  return normalizeLook(raw);
+}
+
+// ---------- seeds ----------
+
+/** mulberry32: the seed's whole story. Every variation is reproducible from its number. */
+export function mulberry32(seed) {
+  let a = seed | 0;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+export const freshSeed = () => Math.floor(Math.random() * 1e6);
+
+/** `base` with the dice's knobs rolled from `seed`; everything else (layout, timing, content) kept. */
+export function randomLook(base, seed) {
+  const rand = mulberry32(seed);
+  const look = structuredClone(normalizeLook(base));
+  look.seed = seed;
+  for (const [group, knobs] of Object.entries(DICE)) {
+    for (const [key, [lo, hi, sign]] of Object.entries(knobs)) {
+      let v = lo + rand() * (hi - lo);
+      if (sign && rand() < 0.5) v = -v;
+      look[group][key] = v;
+    }
+  }
+  return normalizeLook(look);
+}
