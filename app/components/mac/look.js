@@ -48,6 +48,18 @@ export const SCHEMA = {
     sweep: { value: 320, min: 0, max: 1500, step: 10, label: "redraw sweep (ms)" },
     pageAfter: { value: 900, min: 200, max: 4000, step: 50, label: "page after card (ms)" },
   },
+  disk: {
+    show: { value: true, label: "a disk over each era" },
+    gap: { value: 12, min: 0, max: 120, step: 1, label: "over the era's title (px)" },
+    depth: { value: 10, min: 6, max: 40, step: 0.5, label: "in front of the Mac (cm)" },
+    tone: { value: 0.6, min: 0.2, max: 1.4, step: 0.01, label: "plastic (dark → light)" },
+    halo: { value: 3, min: 0, max: 8, step: 0.1, label: "clearing round it (cm; 1 under it)" },
+    insert: { value: 1100, min: 300, max: 3000, step: 50, label: "goes in (ms)" },
+    eject: { value: 750, min: 200, max: 3000, step: 50, label: "comes out (ms)" },
+    settle: { value: 150, min: 0, max: 1000, step: 10, label: "axis rests before it goes in (ms)" },
+    arc: { value: 3, min: 0, max: 15, step: 0.5, label: "arc toward you on the way (cm)" },
+    between: { value: "asks for a disk", options: ["asks for a disk", "keeps the last"], label: "between disks, the screen" },
+  },
   dive: {
     ms: { value: 2600, min: 800, max: 8000, step: 50, label: "dive (ms)" },
     turn: { value: 0.55, min: 0.1, max: 1, step: 0.01, label: "faces the screen by" },

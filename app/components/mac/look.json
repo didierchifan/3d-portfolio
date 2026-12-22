@@ -42,6 +42,18 @@
     "sweep": 320,
     "pageAfter": 900
   },
+  "disk": {
+    "show": true,
+    "gap": 12,
+    "depth": 10,
+    "tone": 0.6,
+    "halo": 3,
+    "insert": 1100,
+    "eject": 750,
+    "settle": 150,
+    "arc": 3,
+    "between": "asks for a disk"
+  },
   "dive": {
     "ms": 2600,
     "turn": 0.55,

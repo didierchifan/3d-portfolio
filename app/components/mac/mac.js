@@ -6,7 +6,7 @@
 // bulge, corners and glare are gone, and the page drawn at full resolution has taken over, laid out so
 // the screen's pixel n is the viewport's pixel n. Whatever comes next (the era page) can cut in.
 import * as THREE from "three";
-import { FRAGMENT, MAC, VERTEX } from "./shader";
+import { DISK, FRAGMENT, MAC, MAX_DISKS, VERTEX } from "./shader";
 import { GLOW, RASTER, loadFonts, matchWindow, renderBits, renderGlow, renderSource, siteFonts } from "./screen";
 
 const DEG = Math.PI / 180;
@@ -44,7 +44,11 @@ function bitsTexture(w, h, mip) {
  * @param canvas  a canvas over the field, the viewport's size
  * @param look    a normalized look (look.js)
  * @param field   the field's look: { ink, background, pixelSize, shape }
- * @param on      { arrive(era), navigate(era), back(era), frame(p, phase) }
+ * @param on      { arrive(era), navigate(era), back(era), frame(p, phase),
+ *                  rail() → { items: [{ key, x, y, fade }], settled, near } (the disks' places on the
+ *                  axis, client px: x the era's, y the bottom of its disk; settled: the era the axis
+ *                  rests on; near: the era close to the needle, if one is),
+ *                  load(key), eject(key) (a disk has gone all the way in / starts coming out) }
  */
 export function createMac({ canvas, look: initialLook, field, on = {} }) {
   let look = initialLook;
@@ -101,6 +105,11 @@ export function createMac({ canvas, look: initialLook, field, on = {} }) {
     uResolve: { value: 0 },
     uResolveStyle: { value: 0 },
     uLogo: { value: 1 },
+    uDiskN: { value: 0 },
+    uDisk: { value: Array.from({ length: MAX_DISKS }, () => new THREE.Vector4()) },
+    uDiskFade: { value: new Array(MAX_DISKS).fill(0) },
+    uDiskTone: { value: 0.7 },
+    uDiskClear: { value: 3 },
   };
   const material = new THREE.RawShaderMaterial({
     glslVersion: THREE.GLSL3,
@@ -133,7 +142,10 @@ export function createMac({ canvas, look: initialLook, field, on = {} }) {
   const fonts = siteFonts();
   let fontsReady = false;
   let content = null; // { era, shot, page (the shot, for "card, then page") }
-  let shown = null; // what the tube shows now: "card" | "page"
+  let shown = null; // what the tube shows now: "card" | "page" | "empty"
+  let empty = false; // no disk in: the screen asks for one (setEmpty)
+  let blink = true;
+  let blinkTimer = 0;
   let token = 0;
   let sweepAt = -Infinity;
   let pageTimer = 0;
@@ -144,8 +156,8 @@ export function createMac({ canvas, look: initialLook, field, on = {} }) {
   const resolveMode = () => (look.screen.content === "card" ? "card" : "page");
 
   function pushBits(mode, sweep = true) {
-    if (!content) return;
-    const c = { era: content.era, mode, shot: content.shot };
+    if (!content && mode !== "empty") return;
+    const c = mode === "empty" ? { mode, blink } : { era: content.era, mode, shot: content.shot };
     if (mode === "page" && !c.shot) c.mode = "card";
     const data = renderBits(c, look.screen, fonts, size.w / size.h);
     // finish any sweep under way: what was coming in is now what's going
@@ -201,7 +213,8 @@ export function createMac({ canvas, look: initialLook, field, on = {} }) {
   function setContent(next) {
     const same = content && content.era.path === next.era.path && content.shot === next.shot;
     content = next;
-    if (same) return;
+    if (same && !empty) return;
+    stopBlink();
     token++;
     pushBits(modeOf());
     schedulePage();
@@ -210,9 +223,28 @@ export function createMac({ canvas, look: initialLook, field, on = {} }) {
     (window.requestIdleCallback ?? ((fn) => setTimeout(fn, 60)))(() => mine === token && pushSource());
   }
 
+  /** No disk in: the screen asks for one, its question mark blinking, until setContent. */
+  function setEmpty() {
+    if (empty) return;
+    empty = true;
+    token++;
+    clearTimeout(pageTimer);
+    blink = true;
+    pushBits("empty");
+    blinkTimer = setInterval(() => {
+      blink = !blink;
+      pushBits("empty", false);
+    }, 600);
+  }
+  function stopBlink() {
+    empty = false;
+    clearInterval(blinkTimer);
+  }
+
   loadFonts(fonts).then(() => {
     fontsReady = true;
-    if (content) {
+    if (empty) pushBits("empty", false);
+    else if (content) {
       pushBits(shown ?? modeOf(), false);
       pushSource();
     }
@@ -235,6 +267,8 @@ export function createMac({ canvas, look: initialLook, field, on = {} }) {
     u.uDot.value = Math.max(1, Math.round((b.dot || field.pixelSize) * size.dpr));
     u.uSnap.value = b.snap ? 1 : 0;
     u.uLogo.value = Math.max(0, LOGOS.indexOf(b.logo));
+    u.uDiskTone.value = look.disk.tone;
+    u.uDiskClear.value = look.disk.halo;
     u.uShape.value = Math.max(0, SHAPES.indexOf(field.shape));
     const az = b.lightAz * DEG;
     const el = b.lightEl * DEG;
@@ -256,7 +290,8 @@ export function createMac({ canvas, look: initialLook, field, on = {} }) {
     u.uResolveStyle.value = Math.max(0, RESOLVES.indexOf(look.dive.resolve));
     // the picture changes with these: redraw it (no sweep: it's the same era)
     if (!prev || ["content", "polarity", "contrast", "bias", "yearSize", "titleSize"].some((k) => prev.screen[k] !== s[k])) {
-      if (content) {
+      if (empty) pushBits("empty", false);
+      else if (content) {
         const contentChanged = !prev || prev.screen.content !== s.content;
         pushBits(contentChanged ? modeOf() : shown ?? modeOf(), false);
         if (contentChanged) schedulePage();
@@ -335,6 +370,104 @@ export function createMac({ canvas, look: initialLook, field, on = {} }) {
     return Math.abs(gx) < MAC.GLASS[0] && Math.abs(gy) < MAC.GLASS[1];
   }
 
+  // ---------- the disks ----------
+  // Each era's disk stands over it on the axis, on a plane `depth` in front of the case. The one the
+  // axis rests on goes into the slot: it flies down in front of it, tips flat (label up, shutter first)
+  // and slides in (from the front the flat disk is edge-on, so the slide is kept short). Moving off ejects
+  // it back to its place. A disk's dock runs 0 (on the axis) → 1 (in) at a steady rate; the path eases.
+  // Only one is ever in the slot's way: a disk on its way in waits a little way out while another is
+  // still coming out.
+  const DOCK_SLIDE = 0.75; // the dock where the flight ends and the slide into the slot begins
+  const DOCK_WAIT = 0.25; // how far one comes while the slot is busy…
+  const DOCK_BUSY = 0.3; // …with another further in than this
+  const disks = new Map(); // key → { key, rail (world), fade, dock }
+  let disksLive = false; // the first rail starts with the disk at the needle already in
+  let want = null;
+  const front = new THREE.Vector3(MAC.SLOT[0], MAC.SLOT[1], MAC.ZF + DISK.H + 0.6); // flat, its edge at the slot
+  const inside = new THREE.Vector3(MAC.SLOT[0], MAC.SLOT[1], MAC.ZF - DISK.H - 0.8); // all the way in
+  const at = new THREE.Vector3();
+
+  /** The world point under a client point, on the plane z. */
+  function onPlane(x, y, z, out) {
+    const d = rayAt(x, y);
+    return out.copy(cam.pos).addScaledVector(d, (z - cam.pos.z) / d.z);
+  }
+
+  /** Where a disk is at its dock (into `out`), and its tilt. */
+  function pose(dk, out) {
+    if (dk.dock <= DOCK_SLIDE) {
+      const s = dk.dock / DOCK_SLIDE;
+      const e = easeInOutCubic(s);
+      out.lerpVectors(dk.rail, front, e);
+      out.z += look.disk.arc * Math.sin(Math.PI * e);
+      // it comes down upright and tips back at the slot: from the front, it folds into the slot's line
+      return (-Math.PI / 2) * smoothstep(0.55, 1, s);
+    }
+    out.lerpVectors(front, inside, smoothstep(0, 1, (dk.dock - DOCK_SLIDE) / (1 - DOCK_SLIDE)));
+    return -Math.PI / 2;
+  }
+
+  function updateDisks(dt, atRest) {
+    const k = look.disk;
+    if (!k.show) {
+      disks.clear();
+      disksLive = false;
+      want = null;
+      u.uDiskN.value = 0;
+      return;
+    }
+    // the axis is only read with the camera at rest (it grows and fades in a dive): the disks hold still
+    const rail = atRest ? on.rail?.() : null;
+    if (rail) {
+      const seen = new Set();
+      const z = MAC.ZF + k.depth;
+      for (const it of rail.items) {
+        seen.add(it.key);
+        let dk = disks.get(it.key);
+        if (!dk) disks.set(it.key, (dk = { key: it.key, rail: new THREE.Vector3(), fade: 0, dock: 0 }));
+        onPlane(it.x, it.y, z, dk.rail).y += DISK.H;
+        dk.fade = it.fade;
+      }
+      for (const [key, dk] of disks) if (!seen.has(key) && dk.dock === 0) disks.delete(key);
+      if (!disksLive) {
+        disksLive = true;
+        const first = rail.near && disks.get(rail.near);
+        if (first) {
+          first.dock = 1;
+          want = first.key;
+          on.load?.(first.key);
+        }
+      }
+      // the era the axis rests on; a nudge that keeps it near the needle leaves its disk in
+      want = rail.settled ?? (want === rail.near ? want : null);
+    }
+    const others = (key) => {
+      for (const o of disks.values()) if (o.key !== key && o.dock > DOCK_BUSY) return true;
+      return false;
+    };
+    for (const dk of disks.values()) {
+      const was = dk.dock;
+      if (dk.key === want) {
+        const step = dt / (k.insert / 1000);
+        if (!others(dk.key)) dk.dock = Math.min(1, dk.dock + step);
+        else if (dk.dock < DOCK_WAIT) dk.dock = Math.min(DOCK_WAIT, dk.dock + step);
+      } else dk.dock = Math.max(0, dk.dock - dt / (k.eject / 1000));
+      if (was < 1 && dk.dock >= 1) on.load?.(dk.key);
+      if (was >= 1 && dk.dock < 1) on.eject?.(dk.key);
+    }
+    // the ones out of the Mac, those on their way first, then the nearest the middle
+    const list = [...disks.values()]
+      .filter((dk) => dk.dock < 1 && (dk.dock > 0 || dk.fade > 0.01))
+      .sort((a, b) => b.dock - a.dock || Math.abs(a.rail.x) - Math.abs(b.rail.x))
+      .slice(0, MAX_DISKS);
+    list.forEach((dk, i) => {
+      const tilt = pose(dk, at);
+      u.uDisk.value[i].set(at.x, at.y, at.z, tilt);
+      u.uDiskFade.value[i] = lerp(dk.fade, 1, smoothstep(0, 0.3, dk.dock));
+    });
+    u.uDiskN.value = list.length;
+  }
+
   // ---------- the dive ----------
   const dive = { phase: "idle", era: null, t0: 0 };
   const preview = { scrub: null, cruise: false, goToPage: false };
@@ -411,6 +544,7 @@ export function createMac({ canvas, look: initialLook, field, on = {} }) {
     follow.y += (follow.ty - follow.y) * k;
 
     place(p);
+    updateDisks(dt, dive.phase === "idle" && p === 0);
     u.uCamPos.value.copy(cam.pos);
     u.uCamFwd.value.copy(cam.fwd);
     u.uCamRight.value.copy(cam.right);
@@ -435,6 +569,7 @@ export function createMac({ canvas, look: initialLook, field, on = {} }) {
     clearTimeout(resizeTimer);
     // the match window follows the viewport's shape: lay the picture out again once it settles
     resizeTimer = setTimeout(() => {
+      if (empty) return pushBits("empty", false);
       if (!content) return;
       pushBits(shown ?? modeOf(), false);
       pushSource();
@@ -445,6 +580,7 @@ export function createMac({ canvas, look: initialLook, field, on = {} }) {
   return {
     setLook,
     setContent,
+    setEmpty,
     hitCase,
     hitScreen,
     dive: start,
@@ -460,6 +596,7 @@ export function createMac({ canvas, look: initialLook, field, on = {} }) {
       cancelAnimationFrame(raf);
       clearTimeout(pageTimer);
       clearTimeout(resizeTimer);
+      clearInterval(blinkTimer);
       window.removeEventListener("pointermove", onPointer);
       window.removeEventListener("resize", onResize);
       bits.forEach((t) => t.dispose());

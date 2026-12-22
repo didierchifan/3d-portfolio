@@ -1,7 +1,8 @@
 "use client";
 // The Macintosh lab: the homepage as it ships (its field, axis and name, from its config.json), with
-// the Mac standing on the axis over the needle. Its screen shows the era at the needle; tap the screen,
-// tap an era or press Enter and the camera dives in. Knobs tune it; S saves look.json.
+// the Mac standing on the axis over the needle. A disk stands over each era; the one the axis rests on
+// goes into the Mac's drive and its era comes up on the screen. Tap the screen, tap an era or press
+// Enter and the camera dives in. Knobs tune it; S saves look.json.
 
 import { button, folder, LevaPanel, useControls, useCreateStore } from "leva";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -26,7 +27,9 @@ import "./lab.css";
 
 /** The year the axis opens on, as on "/". */
 const START_YEAR = 2022;
-const TITLES = { stage: "Stage", body: "Body", screen: "Screen", dive: "Dive" };
+const TITLES = { stage: "Stage", body: "Body", screen: "Screen", disk: "Disks", dive: "Dive" };
+/** An era instance on the axis ("/punctoranj@1" when it loops) → its station's path. */
+const pathOf = (key) => key?.split("@")[0] ?? null;
 const keyOf = (look) => JSON.stringify(normalizeLook(look));
 const time = (iso) => new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 const smoothstep = (a, b, x) => {
@@ -104,6 +107,11 @@ export default function Lab({ initialLook, initialSaved, lookPath }) {
   const [era, setEra] = useState(() => STATIONS.find((s) => s.year === START_YEAR) ?? STATIONS[0]);
   const eraRef = useRef(era);
   eraRef.current = era;
+  const [diskIn, setDiskIn] = useState(true);
+  const loaded = useRef(null); // the path of the era whose disk is in the Mac
+  const pending = useRef(null); // a dive waiting on a disk: an era's path, or "*" for whichever goes in
+  const needle = useRef(era); // the era at the needle, as the axis says it
+  const diskEvents = useRef({});
 
   // ---------- the field (the homepage's own, untouched) ----------
   const onFrame = useCallback((t, light) => {
@@ -156,6 +164,9 @@ export default function Lab({ initialLook, initialSaved, lookPath }) {
           setPhase((prev) => (prev === ph ? prev : ph));
         },
         navigate: (to) => router.push(to.path),
+        rail: () => diskEvents.current.rail(),
+        load: (key) => diskEvents.current.load(key),
+        eject: (key) => diskEvents.current.eject(key),
       },
     });
     mac.current = m;
@@ -191,7 +202,10 @@ export default function Lab({ initialLook, initialSaved, lookPath }) {
     const read = () => {
       const text = sr.textContent ?? "";
       const at = STATIONS.find((s) => text.startsWith(`${s.year}, ${s.title}`));
-      if (at) setEra((e) => (e.path === at.path ? e : at));
+      if (!at) return;
+      needle.current = at;
+      // with disks, the one in the drive says what's on the screen
+      if (!lookRef.current.disk.show) setEra((e) => (e.path === at.path ? e : at));
     };
     read();
     const mo = new MutationObserver(read);
@@ -199,9 +213,26 @@ export default function Lab({ initialLook, initialSaved, lookPath }) {
     return () => mo.disconnect();
   }, []);
 
+  // the disks off: back to the era at the needle (the screen may be asking for a disk)
+  const disksOn = look.disk.show;
+  useEffect(() => {
+    if (disksOn) return;
+    pending.current = null;
+    setDiskIn(true);
+    eraRef.current = needle.current;
+    setEra(needle.current);
+    show(needle.current);
+  }, [disksOn, show]);
+
   const diveInto = useCallback(
     async (to) => {
       if (!mac.current || mac.current.phase !== "idle") return;
+      // with disks, an era is only gone into once its disk is in: the dive waits for it
+      if (lookRef.current.disk.show && loaded.current !== to.path) {
+        pending.current = to.path;
+        return;
+      }
+      pending.current = null;
       eraRef.current = to;
       setEra(to);
       await show(to);
@@ -219,9 +250,70 @@ export default function Lab({ initialLook, initialSaved, lookPath }) {
     [diveInto],
   );
 
+  // ---------- the disks ----------
+  // Where each era's disk stands (over its title, client px), read off the axis every frame, and which
+  // era the axis rests on: on the needle, and still for `settle` ms.
+  const railState = useRef({ still: 0, lastKey: null, lastX: 0, t: 0 });
+  diskEvents.current = {
+    rail: () => {
+      const r = railState.current;
+      const now = performance.now();
+      const dt = r.t ? now - r.t : 0;
+      r.t = now;
+      const W = window.innerWidth;
+      const cx = W / 2;
+      const items = [];
+      let lift = null; // the line to the top of a title: the same for every era
+      let at = null;
+      for (const el of root.current?.querySelectorAll(".hd-axis .hd-era") ?? []) {
+        const dot = el.querySelector(".hd-era__dot")?.getBoundingClientRect();
+        if (!dot) continue;
+        const y = dot.top + dot.height / 2;
+        if (lift == null) {
+          const title = el.querySelector(".hd-era__title")?.getBoundingClientRect();
+          if (title?.height) lift = y - title.top;
+        }
+        const x = dot.left + dot.width / 2;
+        // the axis fades out toward the sides (its mask, 14% each way): the disks with it
+        const it = { key: el.dataset.era, x, y, fade: Math.min(1, Math.max(0, Math.min(x, W - x) / (0.14 * W))) };
+        items.push(it);
+        if (el.dataset.side === "now") at = it;
+      }
+      const rise = (lift ?? 0) + lookRef.current.disk.gap;
+      for (const it of items) it.y -= rise;
+      const centred = !!at && Math.abs(at.x - cx) < 1.5;
+      r.still = centred && at.key === r.lastKey && Math.abs(at.x - r.lastX) < 0.25 ? r.still + dt : 0;
+      r.lastKey = at?.key ?? null;
+      r.lastX = at?.x ?? 0;
+      return {
+        items,
+        settled: centred && r.still >= lookRef.current.disk.settle ? at.key : null,
+        near: at && Math.abs(at.x - cx) < 40 ? at.key : null,
+      };
+    },
+    // a disk is all the way in: its era comes up (and a dive waiting on it goes)
+    load: (key) => {
+      const to = STATIONS.find((s) => s.path === pathOf(key));
+      if (!to) return;
+      loaded.current = to.path;
+      setDiskIn(true);
+      eraRef.current = to;
+      setEra(to);
+      show(to);
+      const p = pending.current;
+      if (p === "*" || p === to.path) diveInto(to);
+    },
+    eject: () => {
+      loaded.current = null;
+      setDiskIn(false);
+      if (lookRef.current.disk.between === "asks for a disk") mac.current?.setEmpty();
+    },
+  };
+
   // ---------- actions ----------
   actions.current = {
-    dive: () => diveInto(eraRef.current),
+    // with disks and none in, the dive waits for the next one
+    dive: () => (lookRef.current.disk.show && !loaded.current ? (pending.current = "*") : diveInto(eraRef.current)),
     back: () => mac.current?.back(),
     vary: () => {
       history.current.push(lookRef.current);
@@ -344,11 +436,12 @@ export default function Lab({ initialLook, initialSaved, lookPath }) {
 
       <div className="lab-ui lab-hud">
         <p>
-          <b>{era.year}</b> {era.title} · seed {seed} · {phase}
+          <b>{era.year}</b> {era.title}
+          {look.disk.show && !diskIn ? " · no disk" : ""} · seed {seed} · {phase}
           {lookKey === liveKey ? " · saved" : ""}
         </p>
         <p className="lab-hud__help">
-          Drag or ← → for a year · tap the screen or Enter to go in · tap the field (N) for a new look, ⌫ the last one · S saves {lookPath}
+          Drag or ← → for a year (its disk goes in) · tap the screen or Enter to go in · tap the field (N) for a new look, ⌫ the last one · S saves {lookPath}
         </p>
       </div>
 

@@ -120,6 +120,52 @@ function drawPage(ctx, box, image) {
   ctx.restore();
 }
 
+/**
+ * No disk in: the desktop's grey (every other pixel lit) and, in the middle, a disk with a question mark
+ * (our drawing, on a grid of whole "units" so its edges stay crisp). `blink` shows the mark.
+ */
+let checker = null;
+function paintEmpty(ctx, w, h, box, blink, fonts) {
+  if (!checker || checker.width !== w || checker.height !== h) {
+    checker = ctx.createImageData(w, h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) checker.data.fill((x + y) & 1 ? 255 : 0, (y * w + x) * 4, (y * w + x) * 4 + 3);
+    for (let i = 3; i < checker.data.length; i += 4) checker.data[i] = 255;
+  }
+  ctx.putImageData(checker, 0, 0);
+  const u = Math.max(2, Math.floor(Math.min(box.w, box.h) / 64)); // px per unit; the disk is 30 × 32 units
+  const ox = Math.round(box.x + box.w / 2 - 15 * u);
+  const oy = Math.round(box.y + box.h / 2 - 16 * u);
+  const rect = (x0, y0, x1, y1, c) => {
+    ctx.fillStyle = c;
+    ctx.fillRect(ox + x0 * u, oy + y0 * u, (x1 - x0) * u, (y1 - y0) * u);
+  };
+  const body = (inset, c) => {
+    ctx.fillStyle = c;
+    ctx.beginPath();
+    ctx.moveTo(ox + inset * u, oy + inset * u);
+    ctx.lineTo(ox + (27 - inset * 0.4) * u, oy + inset * u);
+    ctx.lineTo(ox + (30 - inset) * u, oy + (3 + inset * 0.4) * u);
+    ctx.lineTo(ox + (30 - inset) * u, oy + (32 - inset) * u);
+    ctx.lineTo(ox + inset * u, oy + (32 - inset) * u);
+    ctx.closePath();
+    ctx.fill();
+  };
+  body(0, "#000");
+  body(1, "#fff");
+  rect(8, 0, 22, 11, "#000"); // the shutter…
+  rect(9, 1, 21, 10, "#fff");
+  rect(16, 2, 19, 8, "#000"); // …its window
+  rect(4, 15, 26, 32, "#000"); // the label
+  rect(5, 16, 25, 31, "#fff");
+  if (blink) {
+    ctx.fillStyle = "#000";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    setFont(ctx, `800 ${12 * u}px ${fonts.display}`);
+    ctx.fillText("?", ox + 15 * u, oy + 23.8 * u);
+  }
+}
+
 /** Paint `content` ({ era, mode: "card" | "page", shot }) into a canvas of size w × h, laid out in `box`. */
 function paint(ctx, w, h, box, content, colors, fonts, look) {
   ctx.fillStyle = colors.bg;
@@ -170,8 +216,11 @@ export function renderBits(content, look, fonts, aspect) {
   const ctx = rasterCanvas.getContext("2d", { willReadFrequently: true });
   const win = matchWindow(aspect);
   const box = { x: win.x * w, y: win.y * h, w: win.w * w, h: win.h * h };
-  const colors = content.mode === "page" ? { bg: pageColors(content.era).bg, fg: "#000" } : bitColors(content.era, look.polarity);
-  paint(ctx, w, h, box, content, colors, fonts, look);
+  if (content.mode === "empty") paintEmpty(ctx, w, h, box, content.blink, fonts);
+  else {
+    const colors = content.mode === "page" ? { bg: pageColors(content.era).bg, fg: "#000" } : bitColors(content.era, look.polarity);
+    paint(ctx, w, h, box, content, colors, fonts, look);
+  }
   const rgba = ctx.getImageData(0, 0, w, h).data;
   const lum = new Float32Array(w * h);
   const { contrast, bias } = look;

@@ -8,6 +8,10 @@
 // then thresholded against an 8 × 8 Bayer matrix, so it is made of the same dots as the field round
 // it. Where that ray lands on the glass, the fragment's own ray reads the tube instead, so the raster's
 // pixels stay crisp at any distance: that is what the dive flies into.
+//
+// The era's disks (3.5", 9.0 × 9.4 × 0.33 cm) are in the same pass, in the same dots: each is marched
+// on its own inside a sphere round it, and the nearer of it and the case wins, so one going into the
+// slot disappears behind the bezel.
 
 /** The case's measures, shared with mac.js (the camera's framing and the hit test). Half sizes are [x, y]. */
 export const MAC = {
@@ -46,6 +50,11 @@ export const MAC = {
   TAPER_Y: 0.025, // …and its top drops a little
   HALO: 6, // how far round the case the clearing is looked for
 };
+/** A 3.5" disk: half sizes (cm). */
+export const DISK = { W: 4.5, H: 4.7, T: 0.165 };
+/** How many disks one frame draws. */
+export const MAX_DISKS = 8;
+
 MAC.ZF = MAC.D / 2;
 MAC.ZG = MAC.ZF - MAC.RECESS;
 MAC.ZB = MAC.ZF - MAC.BEZEL;
@@ -88,6 +97,13 @@ uniform float uResolve;             // 0..1: the tube becoming the page
 uniform int   uResolveStyle;        // 0 bayer, 1 sweep, 2 fade
 uniform int   uLogo;                // 0 none, 1 the rainbow apple, 2 in the field's ink
 
+#define MAX_DISKS ${MAX_DISKS}
+uniform int   uDiskN;
+uniform vec4  uDisk[MAX_DISKS];     // centre (cm), tilt (rad): 0 upright, label to the camera; -π/2 flat, label up
+uniform float uDiskFade[MAX_DISKS]; // 0..1: the axis fades toward the sides, and the disks with it
+uniform float uDiskTone;
+uniform float uDiskClear;           // cm of clearing round a disk (barely any under it: its era's title is there)
+
 const float W = ${f(MAC.W)}, H = ${f(MAC.H)}, D = ${f(MAC.D)}, FOOT = ${f(MAC.FOOT)}, R = ${f(MAC.R)};
 const float CHIN = ${f(MAC.CHIN)}, LIP = ${f(MAC.LIP)};
 const float ZF = ${f(MAC.ZF)}, ZG = ${f(MAC.ZG)}, ZB = ${f(MAC.ZB)};
@@ -98,6 +114,9 @@ const vec2 LOGO = ${v2(MAC.LOGO)}, KEYS = ${v2(MAC.KEYS)}, KEYS_H = ${v2(MAC.KEY
 const float LOGO_H = ${f(MAC.LOGO_H)}, APPLE = ${f(MAC.APPLE)};
 const float VENT_Y = ${f(MAC.VENT_Y)}, VENT_P = ${f(MAC.VENT_P)}, VENT_LAST = ${f(MAC.VENT_N - 1)};
 const vec2 VENT_Z = ${v2(MAC.VENT_Z)};
+const vec2 DISK = vec2(${f(DISK.W)}, ${f(DISK.H)});
+const float DISK_T = ${f(DISK.T)};
+const float DISK_BOUND = 6.6;       // a sphere round a disk: its corners are 6.5 away
 const float TAPER_X = ${f(MAC.TAPER_X)}, TAPER_Y = ${f(MAC.TAPER_Y)}, HALO_CM = ${f(MAC.HALO)};
 
 float sdRoundBox(vec3 p, vec3 b, float r) {
@@ -214,6 +233,80 @@ int materialAt(vec3 p) {
   if (nearVents(p) && ventOf(p) < 0.03 && shellOf(p) < -0.15) return 2;
   if (uLogo > 0 && p.z > ZF - 0.25 && p.z < ZF - 0.06 && appleOf((p.xy - LOGO) / APPLE) < 0.0) return 3;
   return 0;
+}
+
+// ---------- the disks ----------
+// A disk's own frame: x right, y up (the shutter's edge), z out of the label. Tilted about x.
+
+vec3 toDisk(int i, vec3 p) {
+  vec3 q = p - uDisk[i].xyz;
+  float c = cos(uDisk[i].w), s = sin(uDisk[i].w);
+  return vec3(q.x, c * q.y + s * q.z, -s * q.y + c * q.z);
+}
+vec3 toDiskDir(int i, vec3 v) {
+  float c = cos(uDisk[i].w), s = sin(uDisk[i].w);
+  return vec3(v.x, c * v.y + s * v.z, -s * v.y + c * v.z);
+}
+vec3 fromDisk(int i, vec3 n) {
+  float c = cos(uDisk[i].w), s = sin(uDisk[i].w);
+  return vec3(n.x, c * n.y - s * n.z, s * n.y + c * n.z);
+}
+
+const vec2 SHUTTER = vec2(-0.2, 3.25), SHUTTER_H = vec2(2.45, 1.55);   // the metal slide, across the top
+const vec2 WINDOW = vec2(0.85, 3.3), WINDOW_H = vec2(0.5, 1.05);       // its window (closed: plastic behind)
+const vec2 LABEL = vec2(0.0, -1.75), LABEL_H = vec2(3.65, 2.75);       // the paper label, on the front
+
+// its outline: rounded corners, and the one cut at the top right
+float diskShape(vec2 p) {
+  return max(sdRoundRect(p, DISK, 0.3), (p.x + p.y - DISK.x - DISK.y) * 0.7071 + 0.42);
+}
+
+float diskOf(vec3 p) {
+  vec2 w = vec2(diskShape(p.xy), abs(p.z) - DISK_T);
+  float d = min(max(w.x, w.y), 0.0) + length(max(w, 0.0));
+  d = recess(d, sdRoundRect(p.xy - SHUTTER, SHUTTER_H, 0.08), DISK_T, 0.03, abs(p.z));
+  return recess(d, sdRoundRect(p.xy - LABEL, LABEL_H, 0.3), DISK_T, 0.02, p.z);
+}
+
+// 4 the plastic, 5 the shutter's metal, 6 the label
+int diskMaterial(vec3 p) {
+  if (sdRoundRect(p.xy - SHUTTER, SHUTTER_H, 0.08) < 0.0 && sdRoundRect(p.xy - WINDOW, WINDOW_H, 0.05) > 0.0) return 5;
+  if (p.z > 0.0 && sdRoundRect(p.xy - LABEL, LABEL_H, 0.3) < 0.0) return 6;
+  return 4;
+}
+
+vec3 diskNormal(int i, vec3 p) {
+  const vec2 k = vec2(1.0, -1.0);
+  const float e = 0.004;
+  vec3 q = toDisk(i, p);
+  vec3 n = k.xyy * diskOf(q + k.xyy * e) + k.yyx * diskOf(q + k.yyx * e) + k.yxy * diskOf(q + k.yxy * e) + k.xxx * diskOf(q + k.xxx * e);
+  return fromDisk(i, normalize(n));
+}
+
+// How much disk i clears the field under the ray: round its outline on its own plane, fading out over
+// uDiskClear cm, but only a centimetre below it (the era's title is there, and the clearing would dim it).
+float diskClearing(int i, vec3 ro, vec3 rd) {
+  vec3 o = toDisk(i, ro), d = toDiskDir(i, rd);
+  if (abs(d.z) < 1e-4 || uDiskClear <= 0.0) return 0.0;
+  vec2 q = (o + d * (-o.z / d.z)).xy;
+  return (1.0 - smoothstep(0.4 * uDiskClear, uDiskClear, diskShape(q))) * smoothstep(-DISK.y - 1.2, -DISK.y - 0.5, q.y);
+}
+
+// Disk i along the ray (-1: missed), inside the sphere round it.
+float marchDisk(int i, vec3 ro, vec3 rd) {
+  vec3 oc = ro - uDisk[i].xyz;
+  float b = dot(oc, rd);
+  float h = b * b - dot(oc, oc) + DISK_BOUND * DISK_BOUND;
+  if (h < 0.0) return -1.0;
+  h = sqrt(h);
+  float t = max(-b - h, 0.0), end = -b + h;
+  for (int k = 0; k < 64; k++) {
+    float d = diskOf(toDisk(i, ro + rd * t));
+    if (d < 0.0004 * t) return t;
+    t += d * 0.9;
+    if (t > end) break;
+  }
+  return -1.0;
 }
 
 vec3 normalAt(vec3 p) {
@@ -339,18 +432,44 @@ void main() {
 
   float nearest;
   float t = march(uCamPos, rdDot, nearest);
+  int disk = -1;
+  float clearing = 0.0;
+  for (int i = 0; i < MAX_DISKS; i++) {
+    if (i >= uDiskN) break;
+    clearing = max(clearing, diskClearing(i, uCamPos, rdDot) * uDiskFade[i]);
+    float td = marchDisk(i, uCamPos, rdDot);
+    if (td > 0.0 && (t < 0.0 || td < t)) {
+      t = td;
+      disk = i;
+    }
+  }
   if (t < 0.0) {
-    // the field shows through, calmed in a clearing round the case so the two read apart
-    outColor = vec4(uBg, (1.0 - smoothstep(0.0, uHaloW, nearest)) * uHalo);
+    // the field shows through, calmed in a clearing round the case (and the disks) so they read apart
+    clearing = max(clearing, 1.0 - smoothstep(0.0, uHaloW, nearest));
+    outColor = vec4(uBg, clearing * uHalo);
     return;
   }
   vec3 p = uCamPos + rdDot * t;
+  bool dotOn = inShape(fract(frag / uDot) - 0.5);
+  if (disk >= 0) {
+    // the disk: its plastic, a paper label brighter still, and a metal shutter that catches the light
+    vec3 n = diskNormal(disk, p);
+    int dm = diskMaterial(toDisk(disk, p));
+    float lum = uAmbient + (1.0 - uAmbient) * max(dot(n, uLight), 0.0);
+    lum += uRim * pow(1.0 - max(dot(n, -rdDot), 0.0), 3.0);
+    if (dm == 4) lum *= uDiskTone;
+    else if (dm == 5) lum = mix(lum, 1.0, 0.6) + pow(max(dot(reflect(rdDot, n), uLight), 0.0), 16.0);
+    else lum = mix(lum, 1.0, 0.8);
+    lum = (lum - 0.5) * uContrast + 0.5 + uLevel;
+    // toward the sides it fades out with the axis: the field shows through
+    outColor = vec4(lum > bayer8(cell) && dotOn ? uInk : uBg, uDiskFade[disk]);
+    return;
+  }
   int mat = materialAt(p);
   if (mat == 1) {
     outColor = vec4(screen, 1.0);
     return;
   }
-  bool dotOn = inShape(fract(frag / uDot) - 0.5);
   if (mat == 3) {
     // the apple is printed, not shaded: every dot on, in its stripes or in the ink
     vec3 c = uLogo == 1 ? appleColor((p.xy - LOGO) / APPLE) : uInk;
