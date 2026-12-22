@@ -12,6 +12,7 @@ import { GLOW, RASTER, loadFonts, matchWindow, renderBits, renderGlow, renderSou
 const DEG = Math.PI / 180;
 const SHAPES = ["square", "circle", "triangle", "diamond"];
 const RESOLVES = ["bayer", "sweep", "fade"];
+const LOGOS = ["off", "rainbow", "ink"];
 /** The plastic, for "field ink → plastic": PMS 453 as moulded (approximate), and a bromine-yellowed case. */
 const PLASTIC_NEW = "#bdb594";
 const PLASTIC_AGED = "#c9a95e";
@@ -99,6 +100,7 @@ export function createMac({ canvas, look: initialLook, field, on = {} }) {
     uFlat: { value: 0 },
     uResolve: { value: 0 },
     uResolveStyle: { value: 0 },
+    uLogo: { value: 1 },
   };
   const material = new THREE.RawShaderMaterial({
     glslVersion: THREE.GLSL3,
@@ -232,6 +234,7 @@ export function createMac({ canvas, look: initialLook, field, on = {} }) {
     // the field's rule (core.js): CSS px × the pixel ratio, rounded, so the two grids are one
     u.uDot.value = Math.max(1, Math.round((b.dot || field.pixelSize) * size.dpr));
     u.uSnap.value = b.snap ? 1 : 0;
+    u.uLogo.value = Math.max(0, LOGOS.indexOf(b.logo));
     u.uShape.value = Math.max(0, SHAPES.indexOf(field.shape));
     const az = b.lightAz * DEG;
     const el = b.lightEl * DEG;

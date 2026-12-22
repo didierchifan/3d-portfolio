@@ -1,32 +1,54 @@
 // The Macintosh 128K (Manock & Oyama, 1984), as a distance field, drawn in the homepage field's dots.
-// Centimetres, from MoMA's 34.9 × 24.8 × 27.3 and the 72 dpi raster (512 × 342 px = 18.06 × 12.07 cm).
-// Origin at the middle of the foot, y up, the screen facing +z. No Apple logo.
+// Centimetres. The outside is Apple's 34.5 × 24.6 × 27.6 and the raster is 72 dpi (512 × 342 px =
+// 18.06 × 12.07 cm). The front's features were measured off a 3/4 photograph of a 512K (the same case),
+// with its perspective undone: x from the middle, y from the floor.
+// Origin at the middle of the foot, y up, the screen facing +z.
 //
 // One full-screen pass. Each fragment marches the ray through its dot's centre: the body is shaded,
 // then thresholded against an 8 × 8 Bayer matrix, so it is made of the same dots as the field round
 // it. Where that ray lands on the glass, the fragment's own ray reads the tube instead, so the raster's
 // pixels stay crisp at any distance: that is what the dive flies into.
 
-/** The case's measures, shared with mac.js (the camera's framing and the hit test). */
+/** The case's measures, shared with mac.js (the camera's framing and the hit test). Half sizes are [x, y]. */
 export const MAC = {
   W: 24.6,
   H: 34.5,
   D: 27.6,
-  FOOT: 1.0,
-  R: 1.1,
-  RECESS: 2.2,
-  SC: [0, 23.8], // the screen's centre on the front
-  OPEN: [10.5, 7.7], // the bezel's opening (half size) at the face…
-  GLASS: [9.8, 6.9], // …narrowing to where it meets the glass
+  FOOT: 0.5, // the plinth it stands on, set in: the shadow line under it
+  R: 1.4, // the case's edges
+  BEZEL: 2.6, // the front bezel's depth: the seam round the sides and top is this far back
+  CHIN: 4.5, // the bezel stops this high; under it the base is set back to the seam
+  LIP: 0.7, // how round the bezel's bottom edge rolls over the base
+  RECESS: 2.8, // from the face back to the glass
+  SC: [0, 22.9], // the screen's centre on the front
+  OPEN: [10.15, 8.25], // the bezel's opening at the face…
+  GLASS: [9.45, 7.4], // …narrowing (chamfered walls) to the glass
   RASTER: [9.03, 6.035], // half of 18.06 × 12.07
-  SLOT_C: [3.6, 9.6], // the floppy drive, right of centre under the screen
-  SLOT_H: [4.65, 0.36],
+  DRIVE: [5.18, 9.6], // the floppy drive's shallow surround, right of centre under the screen
+  DRIVE_H: [5.58, 1.1],
+  SLOT: [4.95, 9.75], // the slot…
+  SLOT_H: [4.55, 0.21],
+  MOUTH: [8.25, 10.07], // …taller at its right end, where the disk goes in
+  MOUTH_H: [1.25, 0.53],
+  EJECT: [10.2, 9.1], // the paper-clip hole
+  LOGO: [-8.9, 7.9], // the badge the apple sits in, lined up under the screen's left edge
+  LOGO_H: 0.88,
+  APPLE: 1.25, // the apple's scale: cm per unit of appleOf (about 1.1 units tall, leaf and all)
+  KEYS: [6.15, 2.2], // on the base, under the chin: the keyboard's panel…
+  KEYS_H: [2.3, 1.15],
+  JACK: [7.2, 2.3], // …and its jack
+  JACK_H: [0.5, 0.42],
+  VENT_Y: 2.1, // the vents low on the sides: the first slot's height,
+  VENT_P: 0.62, // their pitch
+  VENT_N: 8,
+  VENT_Z: [-11.0, 9.6], // and how far they run, back to front
   TAPER_X: 0.05, // the back case narrows toward the rear…
   TAPER_Y: 0.025, // …and its top drops a little
   HALO: 6, // how far round the case the clearing is looked for
 };
 MAC.ZF = MAC.D / 2;
 MAC.ZG = MAC.ZF - MAC.RECESS;
+MAC.ZB = MAC.ZF - MAC.BEZEL;
 
 const f = (n) => (Number.isInteger(n) ? `${n}.0` : String(n));
 const v2 = ([x, y]) => `vec2(${f(x)}, ${f(y)})`;
@@ -64,13 +86,19 @@ uniform vec4  uWindow;              // the match window, texture space: x, y (to
 uniform float uFlat;                // 0..1: the glass flattening as the camera arrives
 uniform float uResolve;             // 0..1: the tube becoming the page
 uniform int   uResolveStyle;        // 0 bayer, 1 sweep, 2 fade
+uniform int   uLogo;                // 0 none, 1 the rainbow apple, 2 in the field's ink
 
 const float W = ${f(MAC.W)}, H = ${f(MAC.H)}, D = ${f(MAC.D)}, FOOT = ${f(MAC.FOOT)}, R = ${f(MAC.R)};
-const float ZF = ${f(MAC.ZF)}, ZG = ${f(MAC.ZG)};
+const float CHIN = ${f(MAC.CHIN)}, LIP = ${f(MAC.LIP)};
+const float ZF = ${f(MAC.ZF)}, ZG = ${f(MAC.ZG)}, ZB = ${f(MAC.ZB)};
 const vec2 SC = ${v2(MAC.SC)}, OPEN = ${v2(MAC.OPEN)}, GLASS = ${v2(MAC.GLASS)}, RASTER = ${v2(MAC.RASTER)};
-const vec2 SLOT_C = ${v2(MAC.SLOT_C)}, SLOT_H = ${v2(MAC.SLOT_H)};
+const vec2 DRIVE = ${v2(MAC.DRIVE)}, DRIVE_H = ${v2(MAC.DRIVE_H)}, SLOT = ${v2(MAC.SLOT)}, SLOT_H = ${v2(MAC.SLOT_H)};
+const vec2 MOUTH = ${v2(MAC.MOUTH)}, MOUTH_H = ${v2(MAC.MOUTH_H)}, EJECT = ${v2(MAC.EJECT)};
+const vec2 LOGO = ${v2(MAC.LOGO)}, KEYS = ${v2(MAC.KEYS)}, KEYS_H = ${v2(MAC.KEYS_H)}, JACK = ${v2(MAC.JACK)}, JACK_H = ${v2(MAC.JACK_H)};
+const float LOGO_H = ${f(MAC.LOGO_H)}, APPLE = ${f(MAC.APPLE)};
+const float VENT_Y = ${f(MAC.VENT_Y)}, VENT_P = ${f(MAC.VENT_P)}, VENT_LAST = ${f(MAC.VENT_N - 1)};
+const vec2 VENT_Z = ${v2(MAC.VENT_Z)};
 const float TAPER_X = ${f(MAC.TAPER_X)}, TAPER_Y = ${f(MAC.TAPER_Y)}, HALO_CM = ${f(MAC.HALO)};
-const float SEAM_Z = ZF - 6.0;
 
 float sdRoundBox(vec3 p, vec3 b, float r) {
   vec3 q = abs(p) - b + r;
@@ -79,6 +107,43 @@ float sdRoundBox(vec3 p, vec3 b, float r) {
 float sdRoundRect(vec2 p, vec2 b, float r) {
   vec2 q = abs(p) - b + r;
   return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
+}
+// a lens, pointed at both ends along y: half width r - d, half length sqrt(r² - d²)
+float sdVesica(vec2 p, float r, float d) {
+  p = abs(p);
+  float b = sqrt(r * r - d * d);
+  return ((p.y - b) * d > p.x * b) ? length(p - vec2(0.0, b)) : length(p - vec2(-d, 0.0)) - r;
+}
+float smax(float a, float b, float k) {
+  float h = clamp(0.5 - 0.5 * (b - a) / k, 0.0, 1.0);
+  return mix(b, a, h) + k * h * (1.0 - h);
+}
+// cut a recess \`depth\` deep, shaped by the 2D distance s, into the face at z = face
+float recess(float d, float s, float face, float depth, float z) {
+  return max(d, -max(s, face - depth - z));
+}
+
+// The apple (Janoff, 1977), only its sign is used: two lobes up top, two below, the bite on the right,
+// the leaf apart and leaning right. About a unit wide, centred on the whole (leaf included).
+float appleOf(vec2 q) {
+  q.y += 0.1;
+  vec2 m = vec2(abs(q.x), q.y);
+  float body = min(length(m - vec2(0.18, 0.08)) - 0.28, length(m - vec2(0.16, -0.2)) - 0.26);
+  body = min(body, (length((q - vec2(0.0, -0.03)) / vec2(0.43, 0.36)) - 1.0) * 0.36);
+  body = max(body, -(length(q - vec2(0.53, 0.06)) - 0.18));
+  vec2 l = q - vec2(0.07, 0.5);
+  float leaf = sdVesica(vec2(dot(l, vec2(0.7071, -0.7071)), dot(l, vec2(0.7071))), 0.218, 0.148);
+  return min(body, leaf);
+}
+// its six stripes, green (and the leaf) at the top to blue at the bottom
+vec3 appleColor(vec2 q) {
+  float y = q.y + 0.1;
+  if (y > 0.22) return vec3(0.380, 0.733, 0.275);
+  if (y > 0.08) return vec3(0.992, 0.722, 0.153);
+  if (y > -0.06) return vec3(0.961, 0.510, 0.122);
+  if (y > -0.2) return vec3(0.878, 0.227, 0.243);
+  if (y > -0.33) return vec3(0.588, 0.239, 0.592);
+  return vec3(0.0, 0.616, 0.863);
 }
 
 float shellOf(vec3 p) {
@@ -89,30 +154,65 @@ float shellOf(vec3 p) {
   return sdRoundBox(q - vec3(0.0, (H + FOOT) * 0.5, 0.0), vec3(W * 0.5, (H - FOOT) * 0.5, D * 0.5), R);
 }
 
+bool nearVents(vec3 p) {
+  return abs(p.x) > W * 0.5 - 1.5 && p.y < VENT_Y + VENT_P * VENT_LAST + 1.0;
+}
+// a stack of slots in the side's (z, y): the nearest one
+float ventOf(vec3 p) {
+  float vy = p.y - VENT_Y;
+  float k = clamp(floor(vy / VENT_P + 0.5), 0.0, VENT_LAST);
+  vec2 c = vec2(p.z - (VENT_Z.x + VENT_Z.y) * 0.5, vy - k * VENT_P);
+  return sdRoundRect(c, vec2((VENT_Z.y - VENT_Z.x) * 0.5, 0.11), 0.1);
+}
+float slotOf(vec2 p) {
+  return min(sdRoundRect(p - SLOT, SLOT_H, 0.12), sdRoundRect(p - MOUTH, MOUTH_H, 0.15));
+}
+
+// Every detail only takes material away, so skipping one far from it still gives a safe (shorter) step:
+// the front's and the sides' details are only worked out near them.
 float mapMac(vec3 p) {
   float shell = shellOf(p);
-  // a plinth set in under the shell: the shadow line it stands on
-  float foot = sdRoundBox(p - vec3(0.0, FOOT * 0.5, -0.4), vec3(W * 0.5 - 1.0, FOOT * 0.5 + 0.02, D * 0.5 - 1.4), 0.3);
-  float d = min(shell, foot);
-  // the hairline where the front bezel meets the back case
-  d = max(d, -max(abs(p.z - SEAM_Z) - 0.06, -(shell + 0.12)));
-  // the screen's recess: the opening narrows from the face to the glass
-  float t = clamp((p.z - ZG) / (ZF - ZG), 0.0, 1.0);
-  float rect = sdRoundRect(p.xy - SC, mix(GLASS, OPEN, t), mix(1.1, 1.7, t));
-  d = max(d, -max(rect, ZG - p.z));
-  // the floppy slot
-  d = max(d, -max(sdRoundRect(p.xy - SLOT_C, SLOT_H, 0.34), ZF - 2.0 - p.z));
+  // under the chin the base is set back to the seam, and the bezel's bottom edge rolls over it
+  float under = sdRoundBox(p - vec3(0.0, CHIN - 10.0, ZB + 10.0), vec3(W, 10.0, 10.0), 0.35);
+  float d = smax(shell, -under, LIP);
+  // a plinth set in under it all: the shadow line it stands on
+  d = min(d, sdRoundBox(p - vec3(0.0, FOOT * 0.5, -1.2), vec3(W * 0.5 - 1.0, FOOT * 0.5 + 0.02, 11.6), 0.2));
+  // the hairline where the front bezel meets the back case, round the sides and the top
+  d = max(d, -max(max(abs(p.z - ZB) - 0.05, -(shell + 0.1)), CHIN - p.y));
+
+  if (p.z > ZG - 0.5) {
+    // the screen's recess: the opening narrows from the face to the glass
+    float t = clamp((p.z - ZG) / (ZF - ZG), 0.0, 1.0);
+    d = max(d, -max(sdRoundRect(p.xy - SC, mix(GLASS, OPEN, t), mix(1.0, 1.4, t)), ZG - p.z));
+    // the drive: a shallow surround, the slot and its mouth, the eject hole
+    d = recess(d, sdRoundRect(p.xy - DRIVE, DRIVE_H, 0.3), ZF, 0.22, p.z);
+    d = recess(d, slotOf(p.xy), ZF, 2.5, p.z);
+    d = recess(d, length(p.xy - EJECT) - 0.12, ZF, 0.8, p.z);
+    // the badge the apple sits in
+    d = recess(d, sdRoundRect(p.xy - LOGO, vec2(LOGO_H), 0.35), ZF, 0.12, p.z);
+    // on the base: the keyboard's panel and its jack
+    d = recess(d, sdRoundRect(p.xy - KEYS, KEYS_H, 0.25), ZB, 0.15, p.z);
+    d = recess(d, sdRoundRect(p.xy - JACK, JACK_H, 0.08), ZB, 1.5, p.z);
+  }
+
+  // the vents low down the sides, cut through the plastic
+  if (nearVents(p)) d = max(d, -max(ventOf(p), -(shell + 0.35)));
+
   // the handle: a grip moulded into the top, at the back
   float topBack = FOOT + (H - FOOT) * (1.0 - TAPER_Y * 0.8);
   d = max(d, -sdRoundBox(p - vec3(0.0, topBack, -D * 0.5 + 2.8), vec3(W * 0.5 - 2.6, 1.5, 1.3), 0.6));
   return d;
 }
 
-// 0 plastic, 1 glass, 2 inside the floppy slot. A hit lands within the march's tolerance of the surface,
-// so the glass is "deep in the recess, clear of its walls", not "exactly on the glass plane".
+// 0 plastic, 1 glass, 2 dark (inside the slot, the jack, the eject hole, the vents), 3 the apple. A hit lands within
+// the march's tolerance of the surface, so the glass is "deep in the recess, clear of its walls", not
+// "exactly on the glass plane", and the apple is "on the badge's floor".
 int materialAt(vec3 p) {
-  if (p.z < ZG + 0.6 && sdRoundRect(p.xy - SC, GLASS, 1.1) < -0.05) return 1;
-  if (p.z < ZF - 0.3 && sdRoundRect(p.xy - SLOT_C, SLOT_H, 0.34) < 0.05) return 2;
+  if (p.z < ZG + 0.6 && sdRoundRect(p.xy - SC, GLASS, 1.0) < -0.05) return 1;
+  if (p.z < ZF - 0.3 && (slotOf(p.xy) < 0.05 || length(p.xy - EJECT) < 0.15)) return 2;
+  if (p.z < ZB - 0.3 && sdRoundRect(p.xy - JACK, JACK_H, 0.08) < 0.05) return 2;
+  if (nearVents(p) && ventOf(p) < 0.03 && shellOf(p) < -0.15) return 2;
+  if (uLogo > 0 && p.z > ZF - 0.25 && p.z < ZF - 0.06 && appleOf((p.xy - LOGO) / APPLE) < 0.0) return 3;
   return 0;
 }
 
@@ -250,6 +350,13 @@ void main() {
     outColor = vec4(screen, 1.0);
     return;
   }
+  bool dotOn = inShape(fract(frag / uDot) - 0.5);
+  if (mat == 3) {
+    // the apple is printed, not shaded: every dot on, in its stripes or in the ink
+    vec3 c = uLogo == 1 ? appleColor((p.xy - LOGO) / APPLE) : uInk;
+    outColor = vec4(dotOn ? c : uBg, 1.0);
+    return;
+  }
   float lum = 0.0;
   if (mat == 0) {
     vec3 n = normalAt(p);
@@ -259,7 +366,7 @@ void main() {
     lum += uRim * pow(1.0 - max(dot(n, -rdDot), 0.0), 3.0);
     lum = (lum - 0.5) * uContrast + 0.5 + uLevel;
   }
-  bool on = lum > bayer8(cell) && inShape(fract(frag / uDot) - 0.5);
+  bool on = lum > bayer8(cell) && dotOn;
   outColor = vec4(on ? uInk : uBg, 1.0);
 }
 `;

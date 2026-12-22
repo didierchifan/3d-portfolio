@@ -9,10 +9,10 @@ export const SCHEMA = {
   stage: {
     size: { value: 0.25, min: 0.15, max: 0.6, step: 0.01, label: "size (share of height)" },
     lift: { value: 34, min: -240, max: 240, step: 1, label: "lift over the axis (px)" },
-    yaw: { value: -24, min: -60, max: 60, step: 1, label: "turn (°)" },
-    pitch: { value: 8, min: -10, max: 30, step: 0.5, label: "look down (°)" },
+    yaw: { value: 0, min: -60, max: 60, step: 1, label: "turn (°)" },
+    pitch: { value: 0, min: -10, max: 30, step: 0.5, label: "look down (°)" },
     fov: { value: 26, min: 12, max: 60, step: 1, label: "lens (° fov)" },
-    follow: { value: 4, min: 0, max: 15, step: 0.5, label: "turns to pointer (°)" },
+    follow: { value: 0, min: 0, max: 15, step: 0.5, label: "turns to pointer (°)" },
     axisLabels: { value: false, label: "axis labels at the needle" },
   },
   body: {
@@ -27,6 +27,7 @@ export const SCHEMA = {
     ao: { value: 0.75, min: 0, max: 1, step: 0.01, label: "crevice shade" },
     dot: { value: 0, min: 0, max: 8, step: 1, label: "dot, css px (0 = the field's)" },
     snap: { value: false, label: "8×8 cells (the field's blocks)" },
+    logo: { value: "rainbow", options: ["rainbow", "ink", "off"], label: "apple" },
     halo: { value: 0.7, min: 0, max: 1, step: 0.01, label: "clearing round it" },
     haloWidth: { value: 0.04, min: 0.005, max: 0.2, step: 0.005, label: "clearing width" },
   },
@@ -62,11 +63,10 @@ export const SCHEMA = {
 export const GROUPS = Object.keys(SCHEMA);
 
 /**
- * What a new seed varies: the look, not the layout or the timing. Narrower than the sliders, so a
- * fresh variation is always a plausible one. "sign" flips the value's sign at random.
+ * What a new seed varies: the look, not the layout or the timing (the pose is layout: it stays as set,
+ * frontal unless turned). Narrower than the sliders, so a fresh variation is always a plausible one.
  */
 const DICE = {
-  stage: { yaw: [12, 38, "sign"], pitch: [3, 16] },
   body: { lightAz: [-75, 75], lightEl: [18, 62], ambient: [0.06, 0.3], contrast: [0.9, 1.8], rim: [0.05, 0.6], ao: [0.4, 1], age: [0, 1] },
   screen: { contrast: [0.9, 1.5], glow: [0.2, 0.9], curve: [0.03, 0.18], glare: [0.1, 0.55], scan: [0, 0.3] },
 };
@@ -135,11 +135,7 @@ export function randomLook(base, seed) {
   const look = structuredClone(normalizeLook(base));
   look.seed = seed;
   for (const [group, knobs] of Object.entries(DICE)) {
-    for (const [key, [lo, hi, sign]] of Object.entries(knobs)) {
-      let v = lo + rand() * (hi - lo);
-      if (sign && rand() < 0.5) v = -v;
-      look[group][key] = v;
-    }
+    for (const [key, [lo, hi]] of Object.entries(knobs)) look[group][key] = lo + rand() * (hi - lo);
   }
   return normalizeLook(look);
 }

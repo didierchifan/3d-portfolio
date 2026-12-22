@@ -3,10 +3,10 @@
   "stage": {
     "size": 0.25,
     "lift": 34,
-    "yaw": -24,
-    "pitch": 8,
+    "yaw": 0,
+    "pitch": 0,
     "fov": 26,
-    "follow": 4,
+    "follow": 0,
     "axisLabels": false
   },
   "body": {
@@ -21,6 +21,7 @@
     "ao": 0.75,
     "dot": 0,
     "snap": false,
+    "logo": "rainbow",
     "halo": 0.7,
     "haloWidth": 0.04
   },
