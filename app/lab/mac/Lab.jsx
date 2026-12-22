@@ -289,10 +289,13 @@ export default function Lab({ initialLook, initialSaved, lookPath }) {
   }, [toast]);
 
   // A tap (a press that doesn't move; a drag slides the axis): on the screen it dives, inside it backs
-  // out, anywhere else on the field it rolls a new look. The axis and the panels keep their own.
+  // out, anywhere else on the field it rolls a new look. The axis and the panels keep their own, except
+  // where the Mac stands in front of the axis: a press there is the Mac's.
   const press = useRef(null);
   const onPointerDown = (e) => {
-    const chrome = e.target instanceof Element && !!e.target.closest(".lab-ui, [class*='leva-'], .hd-axis, button");
+    const t = e.target instanceof Element ? e.target : null;
+    const onMac = !!mac.current?.hitCase(e.clientX, e.clientY);
+    const chrome = !!t?.closest(".lab-ui, [class*='leva-'], button") || (!!t?.closest(".hd-axis") && !onMac);
     press.current = { x: e.clientX, y: e.clientY, chrome };
   };
   const onPointerUp = (e) => {

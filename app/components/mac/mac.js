@@ -301,20 +301,33 @@ export function createMac({ canvas, look: initialLook, field, on = {} }) {
     cam.right.crossVectors(cam.fwd, WORLD_UP).normalize();
     cam.up.crossVectors(cam.right, cam.fwd);
     cam.tanH = tanH;
-    // a shifted lens puts the case on the axis (the viewport's middle), lifted: verticals stay upright
-    cam.shift = ((st.lift + (st.size * size.h) / 2) / (size.h / 2)) * free;
+    // the camera looks at the case's middle, so unshifted it sits centred on the axis (the viewport's
+    // middle); a shifted lens moves it off, keeping verticals upright
+    cam.shift = (st.lift / (size.h / 2)) * free;
     return { turn, free };
   }
 
-  /** Is a client point on the screen's glass? */
-  function hitScreen(x, y) {
+  /** The camera's ray through a client point. */
+  function rayAt(x, y) {
     const ndcX = (x / size.w) * 2 - 1;
     const ndcY = 1 - (y / size.h) * 2 - cam.shift;
-    const d = new THREE.Vector3()
+    return new THREE.Vector3()
       .copy(cam.fwd)
       .addScaledVector(cam.right, ndcX * cam.tanH * (size.w / size.h))
       .addScaledVector(cam.up, ndcY * cam.tanH)
       .normalize();
+  }
+
+  /** Is a client point on the case (its box: the rounded corners are a few px off)? */
+  const box = new THREE.Box3(new THREE.Vector3(-MAC.W / 2, 0, -MAC.D / 2), new THREE.Vector3(MAC.W / 2, MAC.H, MAC.D / 2));
+  const ray = new THREE.Ray();
+  function hitCase(x, y) {
+    return ray.set(cam.pos, rayAt(x, y)).intersectsBox(box);
+  }
+
+  /** Is a client point on the screen's glass? */
+  function hitScreen(x, y) {
+    const d = rayAt(x, y);
     if (d.z > -1e-4) return false;
     const t = (MAC.ZG - cam.pos.z) / d.z;
     const gx = cam.pos.x + d.x * t - MAC.SC[0];
@@ -432,6 +445,7 @@ export function createMac({ canvas, look: initialLook, field, on = {} }) {
   return {
     setLook,
     setContent,
+    hitCase,
     hitScreen,
     dive: start,
     back,

@@ -2,7 +2,7 @@
   "seed": 1,
   "stage": {
     "size": 0.25,
-    "lift": 34,
+    "lift": 0,
     "yaw": 0,
     "pitch": 0,
     "fov": 26,

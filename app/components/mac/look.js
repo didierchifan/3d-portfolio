@@ -8,12 +8,12 @@
 export const SCHEMA = {
   stage: {
     size: { value: 0.25, min: 0.15, max: 0.6, step: 0.01, label: "size (share of height)" },
-    lift: { value: 34, min: -240, max: 240, step: 1, label: "lift over the axis (px)" },
+    lift: { value: 0, min: -240, max: 240, step: 1, label: "off the axis (px, 0 = centred on it)" },
     yaw: { value: 0, min: -60, max: 60, step: 1, label: "turn (°)" },
     pitch: { value: 0, min: -10, max: 30, step: 0.5, label: "look down (°)" },
     fov: { value: 26, min: 12, max: 60, step: 1, label: "lens (° fov)" },
     follow: { value: 0, min: 0, max: 15, step: 0.5, label: "turns to pointer (°)" },
-    axisLabels: { value: false, label: "axis labels at the needle" },
+    axisLabels: { value: false, label: "axis labels at the needle (off: the screen has them)" },
   },
   body: {
     tint: { value: 0, min: 0, max: 1, step: 0.01, label: "field ink → plastic" },

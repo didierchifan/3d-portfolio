@@ -1,19 +1,21 @@
 /* The Macintosh lab: the homepage underneath (home.css), the Mac's canvas over its field, the panel,
    a rail of saved looks and a HUD. The panel, rail and toast follow the other labs. */
 
-/* over the field (same grid), under the axis and the name (z-index 1) */
+/* over the field (same grid) and in front of the axis, the name and the hint (z-index 1): it stands on
+   the axis, which runs behind it and fades in its clearing. It takes no pointer, so the axis still drags. */
 .lab-mac__canvas {
   position: fixed;
   inset: 0;
-  z-index: 0;
+  z-index: 2;
   width: 100%;
   height: 100%;
   display: block;
   pointer-events: none;
 }
 
-/* the Mac's screen says the needle's era: the axis can leave its own title and line to it */
+/* the Mac's screen says the needle's era: the axis can leave its title, year and line to it */
 .lab-mac[data-needle-labels="off"] .hd-era[data-side="now"] .hd-era__title,
+.lab-mac[data-needle-labels="off"] .hd-era[data-side="now"] .hd-era__year,
 .lab-mac[data-needle-labels="off"] .hd-axis__about {
   visibility: hidden;
 }
