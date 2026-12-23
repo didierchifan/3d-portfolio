@@ -51,6 +51,7 @@ export const SCHEMA = {
   disk: {
     show: { value: true, label: "a disk on each era (for its dot)" },
     size: { value: 0.06, min: 0.03, max: 0.2, step: 0.002, label: "disk size on the axis (share of height)" },
+    gap: { value: 14, min: 0, max: 60, step: 1, label: "its year and title, under it by (px)" },
     behind: { value: 3, min: 0, max: 30, step: 0.5, label: "axis plane behind the Mac (cm)" },
     tone: { value: 0.72, min: 0.2, max: 1.4, step: 0.01, label: "plastic (dark → light)" },
     halo: { value: 1.4, min: 0, max: 8, step: 0.1, label: "clearing round it in flight (cm)" },
@@ -63,11 +64,13 @@ export const SCHEMA = {
     inject: { value: 0.3, min: 0.1, max: 0.6, step: 0.01, label: "the drive pulls in the last (share of the disk)" },
     injectMs: { value: 170, min: 60, max: 600, step: 10, label: "the drive's pull (ms)" },
     drop: { value: 2, min: 0, max: 6, step: 0.5, label: "and drops into place (mm)" },
-    // coming out: the drive shoves it out and it sticks out of the slot; a hand draws it out flat and sets
-    // it aside in front, on the side the new one doesn't use
+    // coming out: the drive shoves it out and it sticks out of the slot, its end tipped down onto the lip
+    // (flat, seen from the front, it would be edge-on); a hand levels it, draws it out and sets it aside
+    // in front, on the side the new one doesn't use
     ejectMode: { value: "pop, then lift", options: ["pop, then lift", "one glide"], label: "coming out" },
-    pop: { value: 0.35, min: 0.15, max: 0.6, step: 0.01, label: "pops out (share of the disk)" },
-    popMs: { value: 150, min: 60, max: 600, step: 10, label: "the pop (ms)" },
+    pop: { value: 0.45, min: 0.15, max: 0.65, step: 0.01, label: "pops out (share of the disk)" },
+    popMs: { value: 180, min: 60, max: 600, step: 10, label: "the pop (ms)" },
+    tip: { value: 18, min: 0, max: 40, step: 1, label: "and tips onto the slot's lip (°)" },
     beat: { value: 350, min: 0, max: 1500, step: 25, label: "sticks out for (ms)" },
     eject: { value: 750, min: 200, max: 3000, step: 50, label: "drawn out and set aside (ms)" },
     waits: { value: "beside the slot", options: ["beside the slot", "at the axis's height"], label: "set aside" },

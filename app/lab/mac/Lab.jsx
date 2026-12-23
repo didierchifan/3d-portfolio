@@ -262,6 +262,57 @@ export default function Lab({ initialLook, initialSaved }) {
     return () => a?.gate?.(null);
   }, []);
 
+  // One disk at a time, in order: a press of ← → (or the phone's arrows) while a disk is still going in,
+  // or the axis still gliding to it, waits its turn, so every era asked for gets its disk in, none
+  // skipped. A press the other way takes back the last one waiting, or, none waiting, turns back at once.
+  // (The axis steps from where it's sent, so without this, presses in a row skip eras.) Taps and drags
+  // aren't queued: the newest one wins.
+  const presses = useRef({ queue: [], dir: 0, replaying: false });
+  const swapping = useCallback(() => {
+    const target = axis.current?.getTarget?.();
+    if (!target) return true; // mid-drag or coasting
+    if (loadedIn.current.key !== target) return true; // its disk isn't in yet
+    const dot = root.current?.querySelector(`.hd-axis .hd-era[data-era="${CSS.escape(target)}"] .hd-era__dot`)?.getBoundingClientRect();
+    const needle = root.current?.querySelector(".hd-axis__needle")?.getBoundingClientRect();
+    return !dot || !needle || Math.abs(dot.left + dot.width / 2 - (needle.left + needle.width / 2)) > 1.5; // still gliding
+  }, []);
+  useEffect(() => {
+    const st = presses.current;
+    const onPress = (e) => {
+      if (st.replaying || !lookRef.current.disk.show) return;
+      let dir = 0;
+      if (e.type === "keydown") {
+        if (e.metaKey || e.ctrlKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable) return;
+        dir = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+      } else dir = e.target.closest?.(".hd-key--next") ? 1 : e.target.closest?.(".hd-key--prev") ? -1 : 0;
+      if (!dir) return;
+      const q = st.queue;
+      if (!swapping() || (!q.length && dir !== st.dir)) {
+        st.dir = dir; // goes through now
+        return;
+      }
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (q.length && q.at(-1) !== dir) q.pop();
+      else if (!(e.repeat && q.length) && q.length < 8) q.push(dir); // a held key keeps one waiting
+    };
+    window.addEventListener("keydown", onPress, true);
+    window.addEventListener("click", onPress, true);
+    return () => {
+      window.removeEventListener("keydown", onPress, true);
+      window.removeEventListener("click", onPress, true);
+    };
+  }, [swapping]);
+  /** The next press waiting, once the last disk is in and the axis is there. */
+  const nextPress = () => {
+    const st = presses.current;
+    if (!st.queue.length || swapping()) return;
+    st.dir = st.queue.shift();
+    st.replaying = true;
+    document.body.dispatchEvent(new KeyboardEvent("keydown", { key: st.dir > 0 ? "ArrowRight" : "ArrowLeft", bubbles: true, cancelable: true }));
+    st.replaying = false;
+  };
+
   // Each era's disk sits on its dot (client px), read off the axis every frame, with the era the axis is
   // sent to, and where each dot will be once the axis has brought that era under the needle.
   diskEvents.current = {
@@ -284,6 +335,7 @@ export default function Lab({ initialLook, initialSaved }) {
         it.endX = it.x - shift;
         it.endFade = fadeAt(it.endX);
       }
+      if (presses.current.queue.length) setTimeout(nextPress, 0);
       return { items, target };
     },
     // a disk is in: its era comes up (and a dive waiting on it goes)
@@ -408,6 +460,7 @@ export default function Lab({ initialLook, initialSaved }) {
       className={`hd-root lab-mac ${mono.variable}`}
       data-needle-labels={look.stage.axisLabels ? undefined : "off"}
       data-disks={look.disk.show ? "" : undefined}
+      style={{ "--lab-disk": look.disk.size, "--lab-gap": `${look.disk.gap}px` }}
       onPointerDown={onPointerDown}
       onPointerUp={onPointerUp}
     >

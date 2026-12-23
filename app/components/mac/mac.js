@@ -408,6 +408,7 @@ export function createMac({ canvas, look: initialLook, field, on = {} }) {
   // …or, on a narrow screen, as far out as a whole disk still shows (over the case's corner, in front)
   const fit = { [-1]: PASS_X + 1.5, [1]: PASS_X + 1.5 };
   const besideX = (side) => side * Math.min(PASS_X, fit[side]);
+  const LANE = 2 * DISK.W + 1.5; // a second disk set aside on a side waits this much further out
   const drives = () => look.disk.insertMode === "the drive takes it";
   const pops = () => look.disk.ejectMode === "pop, then lift";
   const passZ = () => MOUTH_Z + look.disk.arc; // across the chin, this far in front of the face
@@ -553,18 +554,18 @@ export function createMac({ canvas, look: initialLook, field, on = {} }) {
     lineTo(SX, SY, z, 8);
   }
 
-  /** Where a disk set aside at the axis's height waits, on its side. */
-  function axisSpot(side, z, out) {
-    const x = side * Math.min(PASS_X + 1.5, fit[side]);
+  /** Where a disk set aside at the axis's height waits, on its side (a second one waits further out). */
+  function axisSpot(side, z, lane, out) {
+    const x = side * (Math.min(PASS_X + 1.5, fit[side]) + lane * LANE);
     onPlane(toClient(out.set(x, SY, z)).x, railY, z, out);
     return out.setX(x).setZ(z);
   }
 
   /** Out: from P in the slot straight out, flat, then across the chin to beside the case on its side (and,
    *  set aside at the axis's height, up beside it). Marks: a clear of the slot, b beside the case. */
-  function buildHand(P, side) {
+  function buildHand(P, side, lane = 0) {
     const pz = passZ();
-    const bx = besideX(side);
+    const bx = besideX(side) + side * lane * LANE;
     begin(P);
     if (P.z < MOUTH_Z) lineTo(SX, SY, MOUTH_Z, 6);
     path.a = here();
@@ -574,7 +575,7 @@ export function createMac({ canvas, look: initialLook, field, on = {} }) {
     curveTo(tA, tB, tC, 32);
     path.b = here();
     if (look.disk.waits === "at the axis's height") {
-      axisSpot(side, pz, spot);
+      axisSpot(side, pz, lane, spot);
       tA.set(lerp(bx, spot.x, 0.8), SY, pz);
       tB.set(spot.x, lerp(spot.y, SY, 0.4), pz);
       curveTo(tA, tB, spot, 24);
@@ -616,11 +617,13 @@ export function createMac({ canvas, look: initialLook, field, on = {} }) {
       lt: 0,
       pos: v(),
       tilt: 0,
+      droop: 0,
       scale: 1,
       fade: 0,
       free: 0,
       p0: v(),
       tilt0: 0,
+      droop0: 0,
       scale0: 1,
       fade0: 0,
       free0: 0,
@@ -631,6 +634,7 @@ export function createMac({ canvas, look: initialLook, field, on = {} }) {
       endScale: 1,
       endFade: 0,
       side: 1,
+      lane: 0,
       loaded: false,
       loadAt: 0,
       onLine: false,
@@ -638,7 +642,7 @@ export function createMac({ canvas, look: initialLook, field, on = {} }) {
   }
   function railPose(d) {
     d.pos.copy(d.rail);
-    d.tilt = 0;
+    d.tilt = d.droop = 0;
     d.scale = d.railScale;
     d.fade = d.railFade;
     d.free = 0;
@@ -646,6 +650,7 @@ export function createMac({ canvas, look: initialLook, field, on = {} }) {
   function inPose(d) {
     d.pos.set(SX, SY - sunk(), IN_Z);
     d.tilt = LIE;
+    d.droop = 0;
     d.scale = d.fade = d.free = 1;
   }
   function load(d) {
@@ -687,6 +692,7 @@ export function createMac({ canvas, look: initialLook, field, on = {} }) {
         else {
           d.pos.copy(d.p0);
           d.tilt = d.tilt0;
+          d.droop = d.droop0;
           d.scale = d.scale0;
           d.fade = d.fade0;
           d.free = d.free0;
@@ -698,6 +704,7 @@ export function createMac({ canvas, look: initialLook, field, on = {} }) {
         along(s, d.pos);
         const a = Math.max(path.a, 1e-3);
         d.tilt = lerp(d.tilt0, LIE, smoothstep(path.a, path.b, s)); // flat by the time it's at the slot
+        d.droop = lerp(d.droop0, 0, smoothstep(0, path.b, s));
         d.scale = logLerp(d.scale0, 1, smoothstep(0, a, s)); // a real disk's size beside the case
         d.fade = lerp(d.fade0, 1, smoothstep(0, 0.35 * a, s));
         d.free = lerp(d.free0, 1, smoothstep(0, 0.25 * a, s));
@@ -708,6 +715,7 @@ export function createMac({ canvas, look: initialLook, field, on = {} }) {
         const e = easeInOutSine(t);
         d.pos.set(SX, lerp(d.p0.y, SY, e), lerp(d.p0.z, drives() ? latchZ() : IN_Z, e));
         d.tilt = lerp(d.tilt0, LIE, e);
+        d.droop = lerp(d.droop0, 0, smoothstep(0, 0.4, t)); // levelled first
         d.scale = logLerp(d.scale0, 1, e);
         d.fade = lerp(d.fade0, 1, e);
         d.free = lerp(d.free0, 1, e);
@@ -717,19 +725,24 @@ export function createMac({ canvas, look: initialLook, field, on = {} }) {
         // the drive takes it: gathering speed to a dead stop, and down onto the hub
         d.pos.set(SX, d.p0.y - sunk() * smoothstep(0.65, 1, t), lerp(d.p0.z, IN_Z, easeInQuad(t)));
         d.tilt = LIE;
+        d.droop = 0;
         d.scale = d.fade = d.free = 1;
         return;
       case "pop":
-        // off the hub, then shoved out, fast, stopping dead
+        // off the hub, then shoved out, fast, stopping dead; as it stops, its end tips down onto the
+        // slot's lip with a small knock, and you see its face
         d.pos.set(SX, lerp(d.p0.y, SY, smoothstep(0, 0.35, t)), lerp(d.p0.z, popZ(), easeOutBack(t, 0.8)));
         d.tilt = LIE;
+        d.droop = look.disk.tip * DEG * easeOutBack(smoothstep(0.35, 1, t), 1.6);
         d.scale = d.fade = d.free = 1;
         return;
       case "hand": {
-        buildHand(d.p0, d.side);
+        buildHand(d.p0, d.side, d.lane);
         const s = easeInOutSine(t) * here();
         along(s, d.pos);
-        // flat while any of it is in the slot; it stands up only once it's clear of the case
+        // the hand levels it as it starts to draw it; flat while any of it is in the slot, it stands up
+        // only once it's clear of the case
+        d.droop = lerp(d.droop0, 0, smoothstep(0, 0.45 * path.a, s));
         d.tilt = lerp(d.tilt0, 0, smoothstep(path.a, path.b, s));
         const e = clamp01(t * 3);
         d.scale = logLerp(d.scale0, 1, e);
@@ -746,6 +759,7 @@ export function createMac({ canvas, look: initialLook, field, on = {} }) {
         along(e * here(), d.pos);
         const c = clamp01(e);
         d.tilt = lerp(d.tilt0, 0, smoothstep(0, 0.4, c));
+        d.droop = lerp(d.droop0, 0, smoothstep(0, 0.4, c));
         d.scale = logLerp(d.scale0, lerp(d.endScale, d.railScale, k), c);
         d.fade = lerp(d.fade0, lerp(d.endFade, d.railFade, k), smoothstep(0.4, 1, c));
         d.free = lerp(d.free0, 0, smoothstep(0.6, 1, c));
@@ -758,6 +772,7 @@ export function createMac({ canvas, look: initialLook, field, on = {} }) {
   function next(d) {
     d.p0.copy(d.pos);
     d.tilt0 = d.tilt;
+    d.droop0 = d.droop;
     d.scale0 = d.scale;
     d.fade0 = d.fade;
     d.free0 = d.free;
@@ -804,7 +819,7 @@ export function createMac({ canvas, look: initialLook, field, on = {} }) {
       const dur = L.dur(o) / 1000;
       if (L.kind === "hand") {
         const from = L === o.leg ? o.p0 : queue.some((q) => q.kind === "pop") ? popAt.set(SX, SY, popZ()) : o.pos;
-        buildHand(from, o.side);
+        buildHand(from, o.side, o.lane);
         return t + Math.max(0, timeAt(path.b / here()) * dur - used);
       }
       if (L.kind === "back") return t + Math.max(0, 0.35 * dur - used);
@@ -812,6 +827,16 @@ export function createMac({ canvas, look: initialLook, field, on = {} }) {
       t += Math.max(0, dur - used);
     }
     return t;
+  }
+
+  /** How many disks already wait (or are on their way to wait) on a side, but o. */
+  function waitingOn(side, o) {
+    let n = 0;
+    for (const x of disks.values()) {
+      if (x === o || x.state !== "moving" || x.dir > 0 || x.side !== side) continue;
+      if (x.leg?.kind === "hand" || x.leg?.cond || x.legs.some((L) => L.kind === "hand")) n++;
+    }
+    return n;
   }
 
   /** Send disk c to the Mac: the one in it (or on its way) comes out first, and c goes in. */
@@ -831,9 +856,11 @@ export function createMac({ canvas, look: initialLook, field, on = {} }) {
         railPose(o);
       } else if (o.state === "in") {
         o.side = -c.side;
+        o.lane = waitingOn(o.side, o);
         plan(o, [...(pops() ? [Leg.pop(), Leg.beat()] : []), Leg.hand(), Leg.wait(), Leg.back(true)], -1);
       } else if (inSlot(o.pos)) {
         o.side = -c.side;
+        o.lane = waitingOn(o.side, o);
         plan(o, [Leg.hand(), Leg.wait(), Leg.back(true)], -1);
       } else plan(o, [Leg.back(false)], -1); // mid-flight: straight back to its year
     }
@@ -920,7 +947,18 @@ export function createMac({ canvas, look: initialLook, field, on = {} }) {
       .sort((a, b) => (b.state === "moving") - (a.state === "moving") || Math.abs(a.rail.x) - Math.abs(b.rail.x))
       .slice(0, MAX_DISKS);
     list.forEach((d, i) => {
-      u.uDisk.value[i].set(d.pos.x, d.pos.y, d.pos.z, d.tilt);
+      let { y, z } = d.pos;
+      if (d.droop !== 0) {
+        // tipped about the slot's lower lip, where the disk's underside meets the face: its end out of
+        // the slot goes down, the end in the Mac up (out of sight)
+        const a = y - (SY - DISK.T);
+        const b = z - MAC.ZF;
+        const c = Math.cos(d.droop);
+        const s = Math.sin(d.droop);
+        y = SY - DISK.T + a * c - b * s;
+        z = MAC.ZF + a * s + b * c;
+      }
+      u.uDisk.value[i].set(d.pos.x, y, z, d.tilt + d.droop);
       u.uDiskB.value[i].set(d.scale, d.fade, d.free, 0);
     });
     u.uDiskN.value = list.length;

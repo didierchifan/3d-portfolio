@@ -20,19 +20,29 @@
   visibility: hidden;
 }
 
-/* each era's disk sits on the axis in its dot's place, its text under it: the year, then the title
-   (and under those, the needle's explanation, when the axis shows it) */
+/* each era's disk sits on the axis in its dot's place, its text under it, clear of it whatever its size
+   (--lab-disk: its height, a share of the viewport's; --lab-gap: on screen): the year, then the title
+   (and under those, the needle's explanation, when the axis shows it). Inside the axis a px is --hd-size
+   px on screen. */
 .lab-mac[data-disks] .hd-era__dot {
   visibility: hidden;
 }
 
+.lab-mac[data-disks] .hd-axis {
+  --lab-under: calc((var(--lab-disk) * 50dvh + var(--lab-gap)) / var(--hd-size, 1));
+}
+
+.lab-mac[data-disks] .hd-era__year {
+  top: calc(50% + var(--lab-under) - 6px);
+}
+
 .lab-mac[data-disks] .hd-era__title {
   bottom: auto;
-  top: calc(50% + var(--hd-off) + var(--hd-text));
+  top: calc(50% + var(--lab-under) + var(--hd-text));
 }
 
 .lab-mac[data-disks] .hd-axis__about {
-  top: calc(50% + var(--hd-off) + 2 * var(--hd-text) + 18px);
+  top: calc(50% + var(--lab-under) + 2 * var(--hd-text) + 18px);
 }
 
 /* phones: the how-to line between ← and →, travel over → */
