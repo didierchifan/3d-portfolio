@@ -74,7 +74,7 @@ function schema(look, actions) {
   return folders;
 }
 
-export default function Lab({ initialLook, initialSaved, lookPath }) {
+export default function Lab({ initialLook, initialSaved }) {
   const router = useRouter();
   const start = useMemo(() => normalizeLook(initialLook), [initialLook]);
   const store = useCreateStore();
@@ -103,11 +103,9 @@ export default function Lab({ initialLook, initialSaved, lookPath }) {
   const progress = useRef(0);
   const [moving, setMoving] = useState(false);
   const movingRef = useRef(false);
-  const [phase, setPhase] = useState("idle");
   const [era, setEra] = useState(() => STATIONS.find((s) => s.year === START_YEAR) ?? STATIONS[0]);
   const eraRef = useRef(era);
   eraRef.current = era;
-  const [diskIn, setDiskIn] = useState(true);
   const loaded = useRef(null); // the path of the era whose disk is in the Mac
   const pending = useRef(null); // a dive waiting on a disk: an era's path, or "*" for whichever goes in
   const needle = useRef(era); // the era at the needle, as the axis says it
@@ -161,7 +159,6 @@ export default function Lab({ initialLook, initialSaved, lookPath }) {
             movingRef.current = busy;
             setMoving(busy);
           }
-          setPhase((prev) => (prev === ph ? prev : ph));
         },
         navigate: (to) => router.push(to.path),
         rail: () => diskEvents.current.rail(),
@@ -218,7 +215,6 @@ export default function Lab({ initialLook, initialSaved, lookPath }) {
   useEffect(() => {
     if (disksOn) return;
     pending.current = null;
-    setDiskIn(true);
     eraRef.current = needle.current;
     setEra(needle.current);
     show(needle.current);
@@ -279,7 +275,6 @@ export default function Lab({ initialLook, initialSaved, lookPath }) {
       const to = STATIONS.find((s) => s.path === pathOf(key));
       if (!to) return;
       loaded.current = to.path;
-      setDiskIn(true);
       eraRef.current = to;
       setEra(to);
       show(to);
@@ -288,7 +283,6 @@ export default function Lab({ initialLook, initialSaved, lookPath }) {
     },
     eject: () => {
       loaded.current = null;
-      setDiskIn(false);
       if (lookRef.current.disk.between === "asks for a disk") mac.current?.setEmpty();
     },
   };
@@ -364,8 +358,8 @@ export default function Lab({ initialLook, initialSaved, lookPath }) {
   }, [toast]);
 
   // A tap (a press that doesn't move; a drag slides the axis): on the screen it dives, inside it backs
-  // out, anywhere else on the field it rolls a new look. The axis and the panels keep their own, except
-  // where the Mac stands in front of the axis: a press there is the Mac's.
+  // out; anywhere else it leaves the look alone (N rolls a new one). The axis and the panels keep their
+  // own, except where the Mac stands in front of the axis: a press there is the Mac's.
   const press = useRef(null);
   const onPointerDown = (e) => {
     const t = e.target instanceof Element ? e.target : null;
@@ -381,7 +375,6 @@ export default function Lab({ initialLook, initialSaved, lookPath }) {
     if (!m) return;
     if (m.phase !== "idle") m.back();
     else if (m.hitScreen(e.clientX, e.clientY)) actions.current.dive();
-    else actions.current.vary();
   };
 
   return (
@@ -417,17 +410,6 @@ export default function Lab({ initialLook, initialSaved, lookPath }) {
           ))
         )}
       </aside>
-
-      <div className="lab-ui lab-hud">
-        <p>
-          <b>{era.year}</b> {era.title}
-          {look.disk.show && !diskIn ? " · no disk" : ""} · seed {seed} · {phase}
-          {lookKey === liveKey ? " · saved" : ""}
-        </p>
-        <p className="lab-hud__help">
-          Drag or ← → for a year (its disk goes in) · tap the screen or Enter to go in · tap the field (N) for a new look, ⌫ the last one · S saves {lookPath}
-        </p>
-      </div>
 
       {toast && (
         <p className="lab-ui lab-toast" role="status">

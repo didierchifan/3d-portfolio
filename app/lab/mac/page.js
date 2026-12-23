@@ -14,5 +14,5 @@ export async function generateMetadata() {
 export default async function MacLab() {
   if (!isDev()) notFound();
   const [look, saved] = await Promise.all([readJson(LOOK_FILE, {}), readJson(SAVED_FILE, [])]);
-  return <LabClient initialLook={look} initialSaved={saved} lookPath={LOOK_FILE} />;
+  return <LabClient initialLook={look} initialSaved={saved} />;
 }

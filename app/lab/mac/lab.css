@@ -1,5 +1,5 @@
-/* The Macintosh lab: the homepage underneath (home.css), the Mac's canvas over its field, the panel,
-   a rail of saved looks and a HUD. The panel, rail and toast follow the other labs. */
+/* The Macintosh lab: the homepage underneath (home.css), the Mac's canvas over its field, the panel
+   and a rail of saved looks. The panel, rail and toast follow the other labs. */
 
 /* over the field (same grid) and in front of the axis, the name and the hint (z-index 1): it stands on
    the axis, which runs behind it and fades in its clearing. It takes no pointer, so the axis still drags. */
@@ -20,9 +20,26 @@
   visibility: hidden;
 }
 
-/* each era's disk sits on the axis in its dot's place */
+/* each era's disk sits on the axis in its dot's place, its text under it: the year, then the title
+   (and under those, the needle's explanation, when the axis shows it) */
 .lab-mac[data-disks] .hd-era__dot {
   visibility: hidden;
+}
+
+.lab-mac[data-disks] .hd-era__title {
+  bottom: auto;
+  top: calc(50% + var(--hd-off) + var(--hd-text));
+}
+
+.lab-mac[data-disks] .hd-axis__about {
+  top: calc(50% + var(--hd-off) + 2 * var(--hd-text) + 18px);
+}
+
+/* phones: the how-to line between ← and →, travel over → */
+.lab-mac .hd-dock {
+  grid-template-areas:
+    ". . travel"
+    "prev hint next";
 }
 
 .lab-mac .lab-ui {
@@ -37,23 +54,6 @@
 .lab-mac .lab-panel {
   top: 0;
   right: 0;
-}
-
-.lab-mac .lab-hud {
-  left: 16px;
-  bottom: 14px;
-  max-width: min(720px, calc(100vw - 360px));
-  color: #fff;
-  mix-blend-mode: difference;
-  pointer-events: none;
-}
-
-.lab-mac .lab-hud p {
-  margin: 0;
-}
-
-.lab-mac .lab-hud__help {
-  opacity: 0.65;
 }
 
 .lab-mac .lab-rail {
