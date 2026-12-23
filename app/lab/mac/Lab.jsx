@@ -1,7 +1,7 @@
 "use client";
 // The Macintosh lab: the homepage as it ships (its field, axis and name, from its config.json), with
-// the Mac standing on the axis over the needle. A disk stands over each era; the one the axis rests on
-// goes into the Mac's drive and its era comes up on the screen. Tap the screen, tap an era or press
+// the Mac standing on the axis over the needle. A disk sits on each era in its dot's place; the one the
+// axis is sent to flies into the Mac's drive and its era comes up on the screen. Tap the screen, tap an era or press
 // Enter and the camera dives in. Knobs tune it; S saves look.json.
 
 import { button, folder, LevaPanel, useControls, useCreateStore } from "leva";
@@ -251,45 +251,28 @@ export default function Lab({ initialLook, initialSaved, lookPath }) {
   );
 
   // ---------- the disks ----------
-  // Where each era's disk stands (over its title, client px), read off the axis every frame, and which
-  // era the axis rests on: on the needle, and still for `settle` ms.
-  const railState = useRef({ still: 0, lastKey: null, lastX: 0, t: 0 });
+  // Each era's disk sits on its dot (client px), read off the axis every frame, with where it will be
+  // once the axis has glided to its target (the era it's sent to: a key, a tap, a drag let go).
   diskEvents.current = {
     rail: () => {
-      const r = railState.current;
-      const now = performance.now();
-      const dt = r.t ? now - r.t : 0;
-      r.t = now;
       const W = window.innerWidth;
       const cx = W / 2;
+      // the axis fades out toward the sides (its mask, 14% each way): the disks with it
+      const fadeAt = (x) => Math.min(1, Math.max(0, Math.min(x, W - x) / (0.14 * W)));
+      const target = axis.current?.getTarget?.() ?? null;
       const items = [];
-      let lift = null; // the line to the top of a title: the same for every era
-      let at = null;
       for (const el of root.current?.querySelectorAll(".hd-axis .hd-era") ?? []) {
         const dot = el.querySelector(".hd-era__dot")?.getBoundingClientRect();
         if (!dot) continue;
-        const y = dot.top + dot.height / 2;
-        if (lift == null) {
-          const title = el.querySelector(".hd-era__title")?.getBoundingClientRect();
-          if (title?.height) lift = y - title.top;
-        }
         const x = dot.left + dot.width / 2;
-        // the axis fades out toward the sides (its mask, 14% each way): the disks with it
-        const it = { key: el.dataset.era, x, y, fade: Math.min(1, Math.max(0, Math.min(x, W - x) / (0.14 * W))) };
-        items.push(it);
-        if (el.dataset.side === "now") at = it;
+        items.push({ key: el.dataset.era, x, y: dot.top + dot.height / 2, fade: fadeAt(x) });
       }
-      const rise = (lift ?? 0) + lookRef.current.disk.gap;
-      for (const it of items) it.y -= rise;
-      const centred = !!at && Math.abs(at.x - cx) < 1.5;
-      r.still = centred && at.key === r.lastKey && Math.abs(at.x - r.lastX) < 0.25 ? r.still + dt : 0;
-      r.lastKey = at?.key ?? null;
-      r.lastX = at?.x ?? 0;
-      return {
-        items,
-        settled: centred && r.still >= lookRef.current.disk.settle ? at.key : null,
-        near: at && Math.abs(at.x - cx) < 40 ? at.key : null,
-      };
+      const shift = (items.find((it) => it.key === target)?.x ?? cx) - cx;
+      for (const it of items) {
+        it.endX = it.x - shift;
+        it.endFade = fadeAt(it.endX);
+      }
+      return { items, target };
     },
     // a disk is all the way in: its era comes up (and a dive waiting on it goes)
     load: (key) => {
@@ -406,6 +389,7 @@ export default function Lab({ initialLook, initialSaved, lookPath }) {
       ref={root}
       className={`hd-root lab-mac ${mono.variable}`}
       data-needle-labels={look.stage.axisLabels ? undefined : "off"}
+      data-disks={look.disk.show ? "" : undefined}
       onPointerDown={onPointerDown}
       onPointerUp={onPointerUp}
     >

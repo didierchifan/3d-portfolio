@@ -20,6 +20,11 @@
   visibility: hidden;
 }
 
+/* each era's disk sits on the axis in its dot's place */
+.lab-mac[data-disks] .hd-era__dot {
+  visibility: hidden;
+}
+
 .lab-mac .lab-ui {
   position: fixed;
   z-index: 70;

@@ -7,7 +7,7 @@
 
 export const SCHEMA = {
   stage: {
-    size: { value: 0.31, min: 0.15, max: 0.6, step: 0.01, label: "size (share of height)" },
+    size: { value: 0.31, min: 0.15, max: 0.6, step: 0.01, label: "Mac size (share of height)" },
     lift: { value: 5, min: -240, max: 240, step: 1, label: "off the axis (px, 0 = centred on it)" },
     yaw: { value: 0, min: -60, max: 60, step: 1, label: "turn (°)" },
     pitch: { value: 0, min: -10, max: 30, step: 0.5, label: "look down (°)" },
@@ -49,15 +49,15 @@ export const SCHEMA = {
     pageAfter: { value: 200, min: 200, max: 4000, step: 50, label: "page after card (ms)" },
   },
   disk: {
-    show: { value: true, label: "a disk over each era" },
-    gap: { value: 21, min: 0, max: 120, step: 1, label: "over the era's title (px)" },
-    depth: { value: 6, min: 6, max: 40, step: 0.5, label: "in front of the Mac (cm)" },
+    show: { value: true, label: "a disk on each era (for its dot)" },
+    size: { value: 0.06, min: 0.03, max: 0.2, step: 0.002, label: "disk size on the axis (share of height)" },
+    behind: { value: 3, min: 0, max: 30, step: 0.5, label: "axis plane behind the Mac (cm)" },
     tone: { value: 0.72, min: 0.2, max: 1.4, step: 0.01, label: "plastic (dark → light)" },
-    halo: { value: 1.4, min: 0, max: 8, step: 0.1, label: "clearing round it (cm; 1 under it)" },
+    halo: { value: 1.4, min: 0, max: 8, step: 0.1, label: "clearing round it in flight (cm)" },
     insert: { value: 1300, min: 300, max: 3000, step: 50, label: "goes in (ms)" },
     eject: { value: 750, min: 200, max: 3000, step: 50, label: "comes out (ms)" },
-    settle: { value: 150, min: 0, max: 1000, step: 10, label: "axis rests before it goes in (ms)" },
-    arc: { value: 3, min: 0, max: 15, step: 0.5, label: "arc toward you on the way (cm)" },
+    settle: { value: 0, min: 0, max: 1000, step: 10, label: "lifted off, it waits before flying (ms)" },
+    arc: { value: 3, min: 0.5, max: 15, step: 0.5, label: "passes in front of the Mac by (cm)" },
     between: { value: "keeps the last", options: ["asks for a disk", "keeps the last"], label: "between disks, the screen" },
   },
   dive: {

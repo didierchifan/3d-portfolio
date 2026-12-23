@@ -100,9 +100,10 @@ uniform int   uLogo;                // 0 none, 1 the rainbow apple, 2 in the fie
 #define MAX_DISKS ${MAX_DISKS}
 uniform int   uDiskN;
 uniform vec4  uDisk[MAX_DISKS];     // centre (cm), tilt (rad): 0 upright, label to the camera; -π/2 flat, label up
-uniform float uDiskFade[MAX_DISKS]; // 0..1: the axis fades toward the sides, and the disks with it
+uniform vec4  uDiskB[MAX_DISKS];    // scale (1 = a real disk beside the Mac), fade (the axis fades toward the
+                                    // sides, and the disks with it), off the axis 0..1, unused
 uniform float uDiskTone;
-uniform float uDiskClear;           // cm of clearing round a disk (barely any under it: its era's title is there)
+uniform float uDiskClear;           // cm of clearing round a disk in flight (none on the axis: its line and labels are there)
 
 const float W = ${f(MAC.W)}, H = ${f(MAC.H)}, D = ${f(MAC.D)}, FOOT = ${f(MAC.FOOT)}, R = ${f(MAC.R)};
 const float CHIN = ${f(MAC.CHIN)}, LIP = ${f(MAC.LIP)};
@@ -236,12 +237,13 @@ int materialAt(vec3 p) {
 }
 
 // ---------- the disks ----------
-// A disk's own frame: x right, y up (the shutter's edge), z out of the label. Tilted about x.
+// A disk's own frame: x right, y up (the shutter's edge), z out of the label. Tilted about x, and in a
+// real disk's units: a distance there is uDiskB[i].x times as long in the world.
 
 vec3 toDisk(int i, vec3 p) {
   vec3 q = p - uDisk[i].xyz;
   float c = cos(uDisk[i].w), s = sin(uDisk[i].w);
-  return vec3(q.x, c * q.y + s * q.z, -s * q.y + c * q.z);
+  return vec3(q.x, c * q.y + s * q.z, -s * q.y + c * q.z) / uDiskB[i].x;
 }
 vec3 toDiskDir(int i, vec3 v) {
   float c = cos(uDisk[i].w), s = sin(uDisk[i].w);
@@ -284,24 +286,26 @@ vec3 diskNormal(int i, vec3 p) {
 }
 
 // How much disk i clears the field under the ray: round its outline on its own plane, fading out over
-// uDiskClear cm, but only a centimetre below it (the era's title is there, and the clearing would dim it).
+// uDiskClear cm. Only off the axis: on it, a clearing would cut the axis's line and dim the era's labels.
 float diskClearing(int i, vec3 ro, vec3 rd) {
+  if (uDiskClear <= 0.0 || uDiskB[i].z <= 0.0) return 0.0;
   vec3 o = toDisk(i, ro), d = toDiskDir(i, rd);
-  if (abs(d.z) < 1e-4 || uDiskClear <= 0.0) return 0.0;
+  if (abs(d.z) < 1e-4) return 0.0;
   vec2 q = (o + d * (-o.z / d.z)).xy;
-  return (1.0 - smoothstep(0.4 * uDiskClear, uDiskClear, diskShape(q))) * smoothstep(-DISK.y - 1.2, -DISK.y - 0.5, q.y);
+  return (1.0 - smoothstep(0.4 * uDiskClear, uDiskClear, diskShape(q) * uDiskB[i].x)) * uDiskB[i].z;
 }
 
 // Disk i along the ray (-1: missed), inside the sphere round it.
 float marchDisk(int i, vec3 ro, vec3 rd) {
   vec3 oc = ro - uDisk[i].xyz;
   float b = dot(oc, rd);
-  float h = b * b - dot(oc, oc) + DISK_BOUND * DISK_BOUND;
+  float r = DISK_BOUND * uDiskB[i].x;
+  float h = b * b - dot(oc, oc) + r * r;
   if (h < 0.0) return -1.0;
   h = sqrt(h);
   float t = max(-b - h, 0.0), end = -b + h;
   for (int k = 0; k < 64; k++) {
-    float d = diskOf(toDisk(i, ro + rd * t));
+    float d = diskOf(toDisk(i, ro + rd * t)) * uDiskB[i].x;
     if (d < 0.0004 * t) return t;
     t += d * 0.9;
     if (t > end) break;
@@ -436,7 +440,7 @@ void main() {
   float clearing = 0.0;
   for (int i = 0; i < MAX_DISKS; i++) {
     if (i >= uDiskN) break;
-    clearing = max(clearing, diskClearing(i, uCamPos, rdDot) * uDiskFade[i]);
+    clearing = max(clearing, diskClearing(i, uCamPos, rdDot) * uDiskB[i].y);
     float td = marchDisk(i, uCamPos, rdDot);
     if (td > 0.0 && (t < 0.0 || td < t)) {
       t = td;
@@ -462,7 +466,7 @@ void main() {
     else lum = mix(lum, 1.0, 0.8);
     lum = (lum - 0.5) * uContrast + 0.5 + uLevel;
     // toward the sides it fades out with the axis: the field shows through
-    outColor = vec4(lum > bayer8(cell) && dotOn ? uInk : uBg, uDiskFade[disk]);
+    outColor = vec4(lum > bayer8(cell) && dotOn ? uInk : uBg, uDiskB[disk].y);
     return;
   }
   int mat = materialAt(p);

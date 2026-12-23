@@ -214,6 +214,14 @@ const Axis = forwardRef(function Axis({ knobs, start = MAX, disabled = false, on
         lit.current = next;
       },
       getNow: () => nearest(m.current.pos, k.current.mode, MAX - MIN + k.current.gap),
+      /** The era key the axis is gliding to or resting on; null mid-drag, mid-wheel, coasting, or between eras. */
+      getTarget() {
+        const s = m.current;
+        if (s.drag?.moved || s.wheelAt || (s.target == null && s.vel !== 0)) return null;
+        const pos = s.target ?? s.pos;
+        const i = nearest(pos, k.current.mode, MAX - MIN + k.current.gap);
+        return i && Math.abs(i.pos - pos) < 0.5 ? i.key : null;
+      },
       /** The how-to line, so the field can clear the dots under it. (Not a phone's keys: their clear glass bends the dots.) */
       hintEl: () => hint.current,
     }),
