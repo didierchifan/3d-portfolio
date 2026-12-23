@@ -254,28 +254,39 @@ export default function Lab({ initialLook, initialSaved }) {
     const a = axis.current;
     a?.gate?.((key) => {
       const k = lookRef.current.disk;
-      return !k.show || !key || (loadedIn.current.key === key && performance.now() - loadedIn.current.at >= k.pause);
+      if (!k.show || !key) return true;
+      // an era too far off to be drawn has no disk to wait for yet: the axis goes, and waits once it's near
+      if (!root.current?.querySelector(`.hd-axis .hd-era[data-era="${CSS.escape(key)}"]`)) return true;
+      return loadedIn.current.key === key && performance.now() - loadedIn.current.at >= k.pause;
     });
     return () => a?.gate?.(null);
   }, []);
 
   // Each era's disk sits on its dot (client px), read off the axis every frame, with the era the axis is
-  // sent to.
+  // sent to, and where each dot will be once the axis has brought that era under the needle.
   diskEvents.current = {
     rail: () => {
       const W = window.innerWidth;
       const target = axis.current?.getTarget?.() ?? null;
+      // the axis fades out toward the sides (its mask, 14% each way): the disks with it
+      const fadeAt = (x) => Math.min(1, Math.max(0, Math.min(x, W - x) / (0.14 * W)));
+      const needle = root.current?.querySelector(".hd-axis__needle")?.getBoundingClientRect();
       const items = [];
       for (const el of root.current?.querySelectorAll(".hd-axis .hd-era") ?? []) {
         const dot = el.querySelector(".hd-era__dot")?.getBoundingClientRect();
         if (!dot) continue;
         const x = dot.left + dot.width / 2;
-        // the axis fades out toward the sides (its mask, 14% each way): the disks with it
-        items.push({ key: el.dataset.era, x, y: dot.top + dot.height / 2, fade: Math.min(1, Math.max(0, Math.min(x, W - x) / (0.14 * W))) });
+        items.push({ key: el.dataset.era, x, y: dot.top + dot.height / 2, fade: fadeAt(x) });
+      }
+      const tx = items.find((it) => it.key === target)?.x;
+      const shift = tx == null || !needle ? 0 : tx - (needle.left + needle.width / 2);
+      for (const it of items) {
+        it.endX = it.x - shift;
+        it.endFade = fadeAt(it.endX);
       }
       return { items, target };
     },
-    // a disk is all the way in: its era comes up (and a dive waiting on it goes)
+    // a disk is in: its era comes up (and a dive waiting on it goes)
     load: (key) => {
       const to = STATIONS.find((s) => s.path === pathOf(key));
       if (!to) return;

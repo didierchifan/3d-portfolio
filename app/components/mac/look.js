@@ -54,11 +54,28 @@ export const SCHEMA = {
     behind: { value: 3, min: 0, max: 30, step: 0.5, label: "axis plane behind the Mac (cm)" },
     tone: { value: 0.72, min: 0.2, max: 1.4, step: 0.01, label: "plastic (dark → light)" },
     halo: { value: 1.4, min: 0, max: 8, step: 0.1, label: "clearing round it in flight (cm)" },
-    insert: { value: 1300, min: 300, max: 3000, step: 50, label: "goes in (ms)" },
-    eject: { value: 750, min: 200, max: 3000, step: 50, label: "comes out (ms)" },
-    pause: { value: 300, min: 0, max: 2000, step: 50, label: "once it's in, the axis waits (ms)" },
-    settle: { value: 0, min: 0, max: 1000, step: 10, label: "lifted off, it waits before flying (ms)" },
+    // going in: a hand brings it down beside the case and across the chin, flat and lined up, pushes it
+    // into the slot, and the drive takes the last of it
+    insertMode: { value: "the drive takes it", options: ["the drive takes it", "one glide"], label: "going in" },
+    insert: { value: 1300, min: 300, max: 3000, step: 50, label: "the hand brings it in (ms)" },
+    settle: { value: 0, min: 0, max: 1000, step: 10, label: "waits on its year before lifting off (ms)" },
     arc: { value: 3, min: 0.5, max: 15, step: 0.5, label: "passes in front of the Mac by (cm)" },
+    inject: { value: 0.3, min: 0.1, max: 0.6, step: 0.01, label: "the drive pulls in the last (share of the disk)" },
+    injectMs: { value: 170, min: 60, max: 600, step: 10, label: "the drive's pull (ms)" },
+    drop: { value: 2, min: 0, max: 6, step: 0.5, label: "and drops into place (mm)" },
+    // coming out: the drive shoves it out and it sticks out of the slot; a hand draws it out flat and sets
+    // it aside in front, on the side the new one doesn't use
+    ejectMode: { value: "pop, then lift", options: ["pop, then lift", "one glide"], label: "coming out" },
+    pop: { value: 0.35, min: 0.15, max: 0.6, step: 0.01, label: "pops out (share of the disk)" },
+    popMs: { value: 150, min: 60, max: 600, step: 10, label: "the pop (ms)" },
+    beat: { value: 350, min: 0, max: 1500, step: 25, label: "sticks out for (ms)" },
+    eject: { value: 750, min: 200, max: 3000, step: 50, label: "drawn out and set aside (ms)" },
+    waits: { value: "beside the slot", options: ["beside the slot", "at the axis's height"], label: "set aside" },
+    // back: once the new one is in, the axis glides and the old one rises onto its year as it slides out
+    pause: { value: 300, min: 0, max: 2000, step: 50, label: "once it's in, the axis waits (ms)" },
+    back: { value: 800, min: 300, max: 2500, step: 50, label: "back onto its year (ms)" },
+    land: { value: 2.5, min: 0, max: 8, step: 0.5, label: "comes down onto it from (cm)" },
+    overshoot: { value: 0.9, min: 0, max: 2.5, step: 0.05, label: "lands a hair past, then settles" },
     between: { value: "keeps the last", options: ["asks for a disk", "keeps the last"], label: "between disks, the screen" },
   },
   dive: {

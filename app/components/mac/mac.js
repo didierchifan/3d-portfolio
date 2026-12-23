@@ -45,11 +45,12 @@ function bitsTexture(w, h, mip) {
  * @param look    a normalized look (look.js)
  * @param field   the field's look: { ink, background, pixelSize, shape }
  * @param on      { arrive(era), navigate(era), back(era), frame(p, phase),
- *                  rail() → { items: [{ key, x, y, fade }], target } (the disks' places on the axis,
- *                  client px: each era's dot; fade: the axis's own toward the sides; target: the era the
- *                  axis is sent to or rests on, null mid-drag; the caller holds the axis until its disk
- *                  is in),
- *                  load(key), eject(key) (a disk has gone all the way in / starts coming out) }
+ *                  rail() → { items: [{ key, x, y, fade, endX, endFade }], target } (the disks' places
+ *                  on the axis, client px: each era's dot; fade: the axis's own toward the sides; endX,
+ *                  endFade: the same once the axis has brought the target under the needle; target: the
+ *                  era the axis is sent to or rests on, null mid-drag; the caller holds the axis until its
+ *                  disk is in),
+ *                  load(key), eject(key) (a disk has gone in / starts coming out) }
  */
 export function createMac({ canvas, look: initialLook, field, on = {} }) {
   let look = initialLook;
@@ -372,36 +373,58 @@ export function createMac({ canvas, look: initialLook, field, on = {} }) {
   }
 
   // ---------- the disks ----------
-  // Each era's disk sits on the axis in its dot's place, on a plane `behind` the case: the Mac stands in
-  // front of the axis, so a disk the axis carries past the middle goes behind it. The era the axis is
-  // sent to (a key, a tap, a drag let go) sends its disk off at once; the axis holds still meanwhile (the
-  // lab keeps it until the disk is in), so nothing slides under a disk in flight. The one in the Mac
-  // comes out first, on the other side, and goes back to its era (at the needle, behind the case: the
-  // axis then carries it out). The new one lifts off where it stands and flies one curve at one eased
-  // pace, with no stops: toward you and down beside the case to the slot's height, across in front of the
-  // chin, tipping flat (label up, shutter first), and straight in. Off the axis it grows to a real disk's
-  // size beside the Mac.
+  // Each era's disk stands on the axis in its dot's place, on a plane `behind` the case (the Mac stands in
+  // front of the axis). The era the axis is sent to (a key, a tap, a drag let go) sends its disk to the
+  // Mac, and the axis holds still (the lab keeps it) until that disk is in and a moment more.
   //
-  // A disk: rail (live: its era's dot, on the plane), from (the flight's far end: frozen at lift-off,
-  // easing back onto the rail on the way back), each with a scale and a fade; side (±1, the side of the
-  // case it passes); dock (0 on the axis, 1 in: linear in time, eased along the path); wait (s before it
-  // flies); off (lifted off the axis).
+  // Out: the drive shoves the disk in the Mac out, fast, and it stops dead, sticking out of the slot. A
+  // beat. A hand draws it straight out, flat, stands it up only once it's clear of the case, and sets it
+  // aside in front, beside the case, on the side the new one doesn't use. It never goes behind the Mac: it
+  // waits there until the new one is in, then rises onto its year as the axis glides that year out to meet
+  // it, landing a hair past its place and settling.
+  // In: the new one lifts off, timed to reach the slot's line as the old one leaves it (only one disk is
+  // ever on it), comes down beside the case to the slot's height, across in front of the chin tipping flat,
+  // lined up before it touches the slot, is pushed in, and the drive takes the last of it with a short,
+  // firm pull and a small drop.
+  //
+  // A disk is on the "rail" (its era's dot, live), "in" the Mac, or "moving" through legs. A leg with a
+  // path rebuilds it every frame from where the leg began (p0) to its live end, and walks it by arc length
+  // at an eased pace. Pose: pos, tilt (0 upright, LIE flat), scale (1 a real disk), fade, free (off the
+  // axis: its clearing). rail/end: its era's dot now, and once the axis is where it's sent.
   const disks = new Map();
   let disksLive = false; // the first rail starts with the disk at the needle already in
   let want = null;
-  const PASS_X = MAC.W / 2 + DISK.W + 1.5; // where it comes down beside the case, clear of it
-  const mouth = new THREE.Vector3(MAC.SLOT[0], MAC.SLOT[1], MAC.ZF + DISK.H + 0.6); // flat, its edge just off the face
-  const inside = new THREE.Vector3(MAC.SLOT[0], MAC.SLOT[1], MAC.ZF - DISK.H - 0.8); // all the way in
-  // The path, measured from the slot out (so the part near the slot holds still while the far end moves):
-  // straight out (C), across the chin (B), then off to the axis (A).
-  const NC = 6;
-  const NB = 32;
-  const NA = 40;
-  const path = { pts: new Float32Array((NC + NB + NA + 1) * 3), len: new Float32Array(NC + NB + NA + 1), n: 0, mouth: 0, beside: 0 };
-  const bz = Array.from({ length: 4 }, () => new THREE.Vector3());
-  const pt = new THREE.Vector3();
-  const at = new THREE.Vector3();
+  let clock = 0; // s
+  let railY = 0; // the axis line's client y
+  let lastFlight = 80; // a flight from the axis's length (cm): partial flights take a share of the time
+  const LIE = -Math.PI / 2; // flat: label up, shutter first
+  const SX = MAC.SLOT[0];
+  const SY = MAC.SLOT[1];
+  const LEN = 2 * DISK.H; // shutter to label
+  const IN_Z = MAC.ZF - DISK.H - 0.8; // all the way in
+  const MOUTH_Z = MAC.ZF + DISK.H + 0.6; // flat, its shutter just off the face: clear of the slot
+  const HALF_Z = (IN_Z + MOUTH_Z) / 2;
+  const PASS_X = MAC.W / 2 + DISK.W + 1.5; // beside the case, clear of it
+  // …or, on a narrow screen, as far out as a whole disk still shows (over the case's corner, in front)
+  const fit = { [-1]: PASS_X + 1.5, [1]: PASS_X + 1.5 };
+  const besideX = (side) => side * Math.min(PASS_X, fit[side]);
+  const drives = () => look.disk.insertMode === "the drive takes it";
+  const pops = () => look.disk.ejectMode === "pop, then lift";
+  const passZ = () => MOUTH_Z + look.disk.arc; // across the chin, this far in front of the face
+  const latchZ = () => IN_Z + look.disk.inject * LEN; // where the hand lets go and the drive takes it
+  const popZ = () => MAC.ZF - DISK.H + look.disk.pop * LEN; // as far as the drive shoves it out
+  const sunk = () => (drives() ? look.disk.drop / 10 : 0); // dropped onto the hub (cm)
+  const inSlot = (p) => p.z < MOUTH_Z - 0.01 && Math.abs(p.x - SX) < 0.5;
+  // nearer the middle than beside the case, in front of it: on the slot's line
+  const onLineAt = (p) => Math.abs(p.x) < Math.abs(besideX(Math.sign(p.x) || 1)) - 0.5 && p.z > MAC.ZF - LEN;
+
   const easeInOutSine = (t) => 0.5 - 0.5 * Math.cos(Math.PI * t);
+  const timeAt = (f) => Math.acos(1 - 2 * clamp01(f)) / Math.PI; // when easeInOutSine reaches f
+  const easeInQuad = (t) => t * t;
+  const easeOutBack = (t, c) => 1 + (c + 1) * (t - 1) ** 3 + c * (t - 1) ** 2;
+  // from rest, gathering speed, a hair past the end and back to still: a weight set down
+  const easeLand = (t) => easeOutBack(1 - Math.cos((Math.PI * t) / 2), look.disk.overshoot);
+  const logLerp = (a, b, t) => Math.exp(lerp(Math.log(a), Math.log(b), t));
 
   /** The world point under a client point, on the plane z. */
   function onPlane(x, y, z, out) {
@@ -415,69 +438,427 @@ export function createMac({ canvas, look: initialLook, field, on = {} }) {
     return (look.disk.size * depth * cam.tanH) / DISK.H;
   }
 
-  function pushPoint(p) {
-    const i = path.n;
-    const o = i * 3;
-    path.pts[o] = p.x;
-    path.pts[o + 1] = p.y;
-    path.pts[o + 2] = p.z;
-    path.len[i] = i === 0 ? 0 : path.len[i - 1] + Math.hypot(p.x - path.pts[o - 3], p.y - path.pts[o - 2], p.z - path.pts[o - 1]);
-    path.n++;
+  /** A world point's client point. */
+  const toCam = new THREE.Vector3();
+  const client = { x: 0, y: 0 };
+  function toClient(p) {
+    toCam.copy(p).sub(cam.pos);
+    const depth = toCam.dot(cam.fwd);
+    client.x = ((toCam.dot(cam.right) / (depth * cam.tanH * (size.w / size.h)) + 1) * size.w) / 2;
+    client.y = ((1 - toCam.dot(cam.up) / (depth * cam.tanH) - cam.shift) * size.h) / 2;
+    return client;
   }
-  /** Samples of the cubic Bézier bz[0..3], its first left out (the last part's end). */
-  function bezier(n) {
-    for (let i = 1; i <= n; i++) {
-      const t = i / n;
-      const s = 1 - t;
-      pt.set(0, 0, 0)
-        .addScaledVector(bz[0], s * s * s)
-        .addScaledVector(bz[1], 3 * s * s * t)
-        .addScaledVector(bz[2], 3 * s * t * t)
-        .addScaledVector(bz[3], t * t * t);
-      pushPoint(pt);
+
+  /** How far out each side a whole disk set aside still shows (8 px in from the edge). */
+  function measureFit() {
+    const z = passZ();
+    for (const side of [-1, 1]) {
+      const { y } = toClient(spot.set(side * PASS_X, SY, z));
+      fit[side] = Math.max(MAC.W / 2, side * onPlane(side > 0 ? size.w - 8 : 8, y, z, spot).x - DISK.W);
     }
   }
 
-  /** Disk dk's way between the slot and its far end on the axis, coming down on its side of the case. */
-  function buildPath(dk) {
-    const { from, side } = dk;
-    const zPass = mouth.z + look.disk.arc; // it crosses in front of the face by this much more than a flat disk's half
-    const besideX = side * PASS_X;
-    path.n = 0;
-    pushPoint(inside);
-    for (let i = 1; i <= NC; i++) pushPoint(pt.lerpVectors(inside, mouth, i / NC));
-    path.mouth = path.len[path.n - 1];
-    // across in front of the chin at the slot's height: out of the slot, then sideways to beside the case
-    bz[0].copy(mouth);
-    bz[1].set(mouth.x, mouth.y, zPass);
-    bz[2].set(besideX - side * 0.55 * Math.abs(mouth.x - besideX), mouth.y, zPass);
-    bz[3].set(besideX, mouth.y, zPass);
-    bezier(NB);
-    path.beside = path.len[path.n - 1];
-    // up and back to the axis: toward you off it, or, should its era be behind the case, out from behind
-    // it first (and back behind it, on the way back)
-    const escape = Math.max(0, PASS_X + 1 - side * from.x);
-    bz[0].set(besideX, mouth.y, zPass);
-    bz[1].set(besideX + side * 0.35 * from.distanceTo(bz[0]), mouth.y, zPass);
-    bz[2].set(from.x + side * escape, from.y, lerp(from.z + 0.45 * (zPass - from.z), from.z, clamp01(escape / 4)));
-    bz[3].copy(from);
-    bezier(NA);
-  }
+  // ---- paths: polylines walked by arc length, with marks (a, b) a leg's pose keys to ----
+  const MAXP = 128;
+  const path = { pts: new Float32Array(MAXP * 3), len: new Float32Array(MAXP), n: 0, a: 0, b: 0 };
+  const bz = Array.from({ length: 4 }, () => new THREE.Vector3());
+  const tA = new THREE.Vector3();
+  const tB = new THREE.Vector3();
+  const tC = new THREE.Vector3();
+  const goal = new THREE.Vector3();
+  const spot = new THREE.Vector3();
+  const popAt = new THREE.Vector3();
 
-  /** The point at arc length s from the slot. */
+  function push(x, y, z) {
+    const i = path.n;
+    if (i >= MAXP) return;
+    const o = i * 3;
+    path.len[i] = i === 0 ? 0 : path.len[i - 1] + Math.hypot(x - path.pts[o - 3], y - path.pts[o - 2], z - path.pts[o - 1]);
+    path.pts[o] = x;
+    path.pts[o + 1] = y;
+    path.pts[o + 2] = z;
+    path.n++;
+  }
+  const here = () => path.len[path.n - 1];
+  function tail(out) {
+    const o = (path.n - 1) * 3;
+    return out.set(path.pts[o], path.pts[o + 1], path.pts[o + 2]);
+  }
+  function begin(p) {
+    path.n = 0;
+    path.a = path.b = 0;
+    push(p.x, p.y, p.z);
+  }
+  function lineTo(x, y, z, n) {
+    const o = (path.n - 1) * 3;
+    const [x0, y0, z0] = [path.pts[o], path.pts[o + 1], path.pts[o + 2]];
+    for (let i = 1; i <= n; i++) push(lerp(x0, x, i / n), lerp(y0, y, i / n), lerp(z0, z, i / n));
+  }
+  /** A cubic Bézier from where the path is, through controls c1 and c2, to p. */
+  function curveTo(c1, c2, p, n) {
+    tail(bz[0]);
+    bz[1].copy(c1);
+    bz[2].copy(c2);
+    bz[3].copy(p);
+    for (let i = 1; i <= n; i++) {
+      const t = i / n;
+      const s = 1 - t;
+      const w0 = s * s * s;
+      const w1 = 3 * s * s * t;
+      const w2 = 3 * s * t * t;
+      const w3 = t * t * t;
+      push(
+        w0 * bz[0].x + w1 * bz[1].x + w2 * bz[2].x + w3 * bz[3].x,
+        w0 * bz[0].y + w1 * bz[1].y + w2 * bz[2].y + w3 * bz[3].y,
+        w0 * bz[0].z + w1 * bz[1].z + w2 * bz[2].z + w3 * bz[3].z,
+      );
+    }
+  }
+  /** The point at arc length s; past the end it carries on the way the path ended (an overshoot). */
   function along(s, out) {
     const { len, pts, n } = path;
+    if (n < 2) return out.set(pts[0], pts[1], pts[2]);
     let i = 1;
     while (i < n - 1 && len[i] < s) i++;
-    const t = clamp01((s - len[i - 1]) / Math.max(1e-6, len[i] - len[i - 1]));
+    const t = Math.max(0, (s - len[i - 1]) / Math.max(1e-6, len[i] - len[i - 1]));
     const a = (i - 1) * 3;
     const b = i * 3;
     return out.set(lerp(pts[a], pts[b], t), lerp(pts[a + 1], pts[b + 1], t), lerp(pts[a + 2], pts[b + 2], t));
   }
 
+  /** In: from P toward you and down beside the case on its side, across the chin at the slot's height,
+   *  lined up with the slot before it touches it, and into it as far as z. Marks: a beside the case, b the
+   *  slot's mouth. */
+  function buildFlight(P, side, z) {
+    const pz = passZ();
+    const bx = besideX(side);
+    begin(P);
+    if (Math.abs(P.x) <= Math.abs(besideX(Math.sign(P.x) || 1)) + 0.01 && P.z > MAC.ZF) {
+      // already in front of the case (set aside, or on its way out): across to the slot
+      tA.set(P.x, lerp(P.y, SY, 0.5), Math.max(P.z, pz));
+    } else {
+      // from behind the case, out from behind it first
+      const escape = Math.max(0, PASS_X + 1 - side * P.x);
+      tA.set(P.x + side * escape, P.y, lerp(P.z + 0.45 * (pz - P.z), P.z, clamp01(escape / 4)));
+      tC.set(bx, SY, pz);
+      tB.set(bx + side * 0.35 * P.distanceTo(tC), SY, pz);
+      curveTo(tA, tB, tC, 40);
+      path.a = here();
+      tA.set(bx - side * 0.55 * Math.abs(bx - SX), SY, pz);
+    }
+    tB.set(SX, SY, pz);
+    tC.set(SX, SY, MOUTH_Z);
+    curveTo(tA, tB, tC, 32);
+    path.b = here();
+    lineTo(SX, SY, z, 8);
+  }
+
+  /** Where a disk set aside at the axis's height waits, on its side. */
+  function axisSpot(side, z, out) {
+    const x = side * Math.min(PASS_X + 1.5, fit[side]);
+    onPlane(toClient(out.set(x, SY, z)).x, railY, z, out);
+    return out.setX(x).setZ(z);
+  }
+
+  /** Out: from P in the slot straight out, flat, then across the chin to beside the case on its side (and,
+   *  set aside at the axis's height, up beside it). Marks: a clear of the slot, b beside the case. */
+  function buildHand(P, side) {
+    const pz = passZ();
+    const bx = besideX(side);
+    begin(P);
+    if (P.z < MOUTH_Z) lineTo(SX, SY, MOUTH_Z, 6);
+    path.a = here();
+    tA.set(SX, SY, pz);
+    tB.set(bx - side * 0.55 * Math.abs(bx - SX), SY, pz);
+    tC.set(bx, SY, pz);
+    curveTo(tA, tB, tC, 32);
+    path.b = here();
+    if (look.disk.waits === "at the axis's height") {
+      axisSpot(side, pz, spot);
+      tA.set(lerp(bx, spot.x, 0.8), SY, pz);
+      tB.set(spot.x, lerp(spot.y, SY, 0.4), pz);
+      curveTo(tA, tB, spot, 24);
+    }
+  }
+
+  /** Back: from P up and over, coming down onto T (its year) from `land` above it. */
+  function buildBack(P, T) {
+    begin(P);
+    let side = Math.sign(P.x) || 1;
+    if (side * T.x < -PASS_X && P.z > -MAC.D / 2) {
+      // its year is on the other side: carried across in front, low, under the screen
+      const x2 = besideX(-side);
+      const pz = Math.max(P.z, passZ());
+      tA.set(lerp(P.x, x2, 0.3), SY, pz + 2);
+      tB.set(lerp(P.x, x2, 0.7), SY, pz + 2);
+      tC.set(x2, SY, pz);
+      curveTo(tA, tB, tC, 24);
+      side = -side;
+    }
+    tail(tC);
+    // its year behind the case: it comes at it from outside the case
+    const escape = Math.max(0, PASS_X + 1 - side * T.x);
+    const land = look.disk.land;
+    tA.set(lerp(tC.x, T.x, 0.35), Math.max(tC.y, T.y) + land, tC.z);
+    tB.set(T.x + side * escape, T.y + land, T.z);
+    curveTo(tA, tB, T, 40);
+  }
+
+  // ---- the disks and their legs ----
   function newDisk(key) {
     const v = () => new THREE.Vector3();
-    return { key, rail: v(), railScale: 1, railFade: 0, from: v(), fromScale: 1, fromFade: 0, side: 1, dock: 0, wait: 0, off: false, deep: false, in: false };
+    return {
+      key,
+      state: "rail",
+      dir: 0,
+      legs: [],
+      leg: null,
+      lt: 0,
+      pos: v(),
+      tilt: 0,
+      scale: 1,
+      fade: 0,
+      free: 0,
+      p0: v(),
+      tilt0: 0,
+      scale0: 1,
+      fade0: 0,
+      free0: 0,
+      rail: v(),
+      railScale: 1,
+      railFade: 0,
+      end: v(),
+      endScale: 1,
+      endFade: 0,
+      side: 1,
+      loaded: false,
+      loadAt: 0,
+      onLine: false,
+    };
+  }
+  function railPose(d) {
+    d.pos.copy(d.rail);
+    d.tilt = 0;
+    d.scale = d.railScale;
+    d.fade = d.railFade;
+    d.free = 0;
+  }
+  function inPose(d) {
+    d.pos.set(SX, SY - sunk(), IN_Z);
+    d.tilt = LIE;
+    d.scale = d.fade = d.free = 1;
+  }
+  function load(d) {
+    if (d.loaded) return;
+    d.loaded = true;
+    d.loadAt = clock;
+    on.load?.(d.key);
+  }
+  function unload(d) {
+    if (!d.loaded) return;
+    d.loaded = false;
+    on.eject?.(d.key);
+  }
+  /** The set-aside disks go back once the one sent for is in, and a moment more: as the axis glides. */
+  function returnOK() {
+    const c = want && disks.get(want);
+    return !c || (c.loaded && clock - c.loadAt >= look.disk.pause / 1000);
+  }
+
+  // Legs: { kind, dur(d) ms, guard (holds short of a busy line), track (a hold on the rail), cond (a hold
+  // that waits for it), useEnd (back to where its year will be) }.
+  const Leg = {
+    hold: (ms, track = false) => ({ kind: "hold", track, dur: () => ms }),
+    beat: () => ({ kind: "hold", dur: () => look.disk.beat }),
+    wait: () => ({ kind: "hold", dur: () => 0, cond: returnOK }),
+    flight: (share) => ({ kind: "flight", guard: true, dur: () => look.disk.insert * share }),
+    push: () => ({ kind: "push", dur: (d) => 140 + (500 * Math.abs(d.p0.z - (drives() ? latchZ() : IN_Z))) / LEN }),
+    pull: () => ({ kind: "pull", dur: () => look.disk.injectMs }),
+    pop: () => ({ kind: "pop", dur: () => look.disk.popMs }),
+    hand: () => ({ kind: "hand", dur: () => look.disk.eject }),
+    back: (useEnd) => ({ kind: "back", useEnd, dur: () => look.disk.back }),
+  };
+
+  /** Disk d's pose at time t (0..1) of its leg L. */
+  function poseAt(d, L, t) {
+    switch (L.kind) {
+      case "hold":
+        if (L.track) railPose(d);
+        else {
+          d.pos.copy(d.p0);
+          d.tilt = d.tilt0;
+          d.scale = d.scale0;
+          d.fade = d.fade0;
+          d.free = d.free0;
+        }
+        return;
+      case "flight": {
+        buildFlight(d.p0, d.side, drives() ? latchZ() : IN_Z);
+        const s = easeInOutSine(t) * here();
+        along(s, d.pos);
+        const a = Math.max(path.a, 1e-3);
+        d.tilt = lerp(d.tilt0, LIE, smoothstep(path.a, path.b, s)); // flat by the time it's at the slot
+        d.scale = logLerp(d.scale0, 1, smoothstep(0, a, s)); // a real disk's size beside the case
+        d.fade = lerp(d.fade0, 1, smoothstep(0, 0.35 * a, s));
+        d.free = lerp(d.free0, 1, smoothstep(0, 0.25 * a, s));
+        return;
+      }
+      case "push": {
+        // a hand pushes it along the slot, flat
+        const e = easeInOutSine(t);
+        d.pos.set(SX, lerp(d.p0.y, SY, e), lerp(d.p0.z, drives() ? latchZ() : IN_Z, e));
+        d.tilt = lerp(d.tilt0, LIE, e);
+        d.scale = logLerp(d.scale0, 1, e);
+        d.fade = lerp(d.fade0, 1, e);
+        d.free = lerp(d.free0, 1, e);
+        return;
+      }
+      case "pull":
+        // the drive takes it: gathering speed to a dead stop, and down onto the hub
+        d.pos.set(SX, d.p0.y - sunk() * smoothstep(0.65, 1, t), lerp(d.p0.z, IN_Z, easeInQuad(t)));
+        d.tilt = LIE;
+        d.scale = d.fade = d.free = 1;
+        return;
+      case "pop":
+        // off the hub, then shoved out, fast, stopping dead
+        d.pos.set(SX, lerp(d.p0.y, SY, smoothstep(0, 0.35, t)), lerp(d.p0.z, popZ(), easeOutBack(t, 0.8)));
+        d.tilt = LIE;
+        d.scale = d.fade = d.free = 1;
+        return;
+      case "hand": {
+        buildHand(d.p0, d.side);
+        const s = easeInOutSine(t) * here();
+        along(s, d.pos);
+        // flat while any of it is in the slot; it stands up only once it's clear of the case
+        d.tilt = lerp(d.tilt0, 0, smoothstep(path.a, path.b, s));
+        const e = clamp01(t * 3);
+        d.scale = logLerp(d.scale0, 1, e);
+        d.fade = lerp(d.fade0, 1, e);
+        d.free = lerp(d.free0, 1, e);
+        return;
+      }
+      case "back": {
+        // to where its year will be once the axis is there; landing, onto wherever it is by then
+        const k = L.useEnd ? smoothstep(0.5, 1, t) : 1;
+        goal.lerpVectors(d.end, d.rail, k);
+        buildBack(d.p0, goal);
+        const e = easeLand(t);
+        along(e * here(), d.pos);
+        const c = clamp01(e);
+        d.tilt = lerp(d.tilt0, 0, smoothstep(0, 0.4, c));
+        d.scale = logLerp(d.scale0, lerp(d.endScale, d.railScale, k), c);
+        d.fade = lerp(d.fade0, lerp(d.endFade, d.railFade, k), smoothstep(0.4, 1, c));
+        d.free = lerp(d.free0, 0, smoothstep(0.6, 1, c));
+        return;
+      }
+    }
+  }
+
+  /** The next leg, from where the last one left it; with none left, it's in or on its year. */
+  function next(d) {
+    d.p0.copy(d.pos);
+    d.tilt0 = d.tilt;
+    d.scale0 = d.scale;
+    d.fade0 = d.fade;
+    d.free0 = d.free;
+    d.lt = 0;
+    d.leg = d.legs.shift() ?? null;
+    if (d.leg) return;
+    if (d.dir > 0) {
+      d.state = "in";
+      inPose(d);
+      load(d);
+    } else {
+      d.state = "rail";
+      railPose(d);
+    }
+  }
+  function plan(d, legs, dir) {
+    d.legs = legs;
+    d.dir = dir;
+    d.state = "moving";
+    next(d);
+  }
+
+  function step(d, dt, lineBusy) {
+    const L = d.leg;
+    const dur = Math.max(1, L.dur(d)) / 1000;
+    let lt = d.lt + dt;
+    if (lineBusy && L.guard && !onLineAt(d.pos)) {
+      // only one disk on the slot's line: short of it, it holds while another is on it
+      poseAt(d, L, Math.min(1, lt / dur));
+      if (onLineAt(d.pos)) lt = d.lt;
+    }
+    d.lt = lt;
+    const t = Math.min(1, lt / dur);
+    poseAt(d, L, t);
+    if (t >= 1 && (!L.cond || L.cond(d))) next(d);
+  }
+
+  /** How long (s) until disk o, on its way out, is off the slot's line. */
+  function clearIn(o) {
+    let t = 0;
+    const queue = o.leg ? [o.leg, ...o.legs] : o.legs;
+    for (const L of queue) {
+      const used = L === o.leg ? o.lt : 0;
+      const dur = L.dur(o) / 1000;
+      if (L.kind === "hand") {
+        const from = L === o.leg ? o.p0 : queue.some((q) => q.kind === "pop") ? popAt.set(SX, SY, popZ()) : o.pos;
+        buildHand(from, o.side);
+        return t + Math.max(0, timeAt(path.b / here()) * dur - used);
+      }
+      if (L.kind === "back") return t + Math.max(0, 0.35 * dur - used);
+      if (L.cond) return t;
+      t += Math.max(0, dur - used);
+    }
+    return t;
+  }
+
+  /** Send disk c to the Mac: the one in it (or on its way) comes out first, and c goes in. */
+  function send(c) {
+    const k = look.disk;
+    const out = [...disks.values()].filter((o) => o !== c && (o.state === "in" || (o.state === "moving" && o.dir > 0)));
+    // it comes down on its year's side; from behind the case, on the side the one coming out won't use
+    if (c.state === "rail") c.side = Math.abs(c.pos.x) < PASS_X && out[0] ? -Math.sign(out[0].end.x) || 1 : Math.sign(c.pos.x) || 1;
+    else c.side = Math.sign(c.pos.x) || c.side;
+    for (const o of out) {
+      unload(o);
+      if (o.leg?.track) {
+        // it hadn't lifted off yet
+        o.state = "rail";
+        o.leg = null;
+        o.legs = [];
+        railPose(o);
+      } else if (o.state === "in") {
+        o.side = -c.side;
+        plan(o, [...(pops() ? [Leg.pop(), Leg.beat()] : []), Leg.hand(), Leg.wait(), Leg.back(true)], -1);
+      } else if (inSlot(o.pos)) {
+        o.side = -c.side;
+        plan(o, [Leg.hand(), Leg.wait(), Leg.back(true)], -1);
+      } else plan(o, [Leg.back(false)], -1); // mid-flight: straight back to its year
+    }
+
+    const legs = [];
+    let lead = 0; // s until it reaches the slot's line
+    if (c.state === "moving" && inSlot(c.pos)) {
+      // still in the slot: pushed back in
+      if (!(drives() && c.pos.z <= latchZ() + 0.01)) legs.push(Leg.push());
+    } else {
+      buildFlight(c.pos, c.side, drives() ? latchZ() : IN_Z);
+      const total = here();
+      const share = c.state === "rail" ? 1 : Math.min(1, Math.max(0.35, Math.sqrt(total / lastFlight)));
+      if (c.state === "rail") lastFlight = total;
+      lead = (timeAt(path.a / total) * k.insert * share) / 1000;
+      legs.push(Leg.flight(share));
+    }
+    if (drives()) legs.push(Leg.pull());
+    // it lifts off when it will reach the slot's line just as the last one leaves it
+    let clear = 0;
+    for (const o of disks.values()) if (o !== c && o.onLine && o.state === "moving") clear = Math.max(clear, clearIn(o));
+    const settle = c.state === "rail" ? k.settle / 1000 : 0;
+    const hold = settle + Math.max(0, clear - lead - settle);
+    if (hold > 0) legs.unshift(Leg.hold(hold * 1000, c.state === "rail"));
+    plan(c, legs, 1);
   }
 
   function updateDisks(dt, atRest) {
@@ -489,95 +870,60 @@ export function createMac({ canvas, look: initialLook, field, on = {} }) {
       u.uDiskN.value = 0;
       return;
     }
-    // the axis is only read with the camera at rest (it grows and fades in a dive): the disks hold still
+    clock += dt;
+    // the axis is only read with the camera at rest (it grows and fades in a dive)
+    if (atRest) measureFit();
     const rail = atRest ? on.rail?.() : null;
     if (rail) {
       const seen = new Set();
       const z = -MAC.D / 2 - k.behind - 0.2;
       for (const it of rail.items) {
         seen.add(it.key);
-        let dk = disks.get(it.key);
-        if (!dk) disks.set(it.key, (dk = newDisk(it.key)));
-        dk.railScale = scaleAt(onPlane(it.x, it.y, z, dk.rail));
-        dk.railFade = it.fade;
+        let d = disks.get(it.key);
+        if (!d) disks.set(it.key, (d = newDisk(it.key)));
+        d.railScale = scaleAt(onPlane(it.x, it.y, z, d.rail));
+        d.railFade = it.fade;
+        d.endScale = scaleAt(onPlane(it.endX ?? it.x, it.y, z, d.end));
+        d.endFade = it.endFade ?? it.fade;
+        if (d.state === "rail") railPose(d);
+        railY = it.y;
       }
-      for (const [key, dk] of disks) if (!seen.has(key) && !dk.off) disks.delete(key);
+      for (const [key, d] of disks) if (!seen.has(key) && d.state === "rail") disks.delete(key);
       const first = !disksLive && rail.target && disks.get(rail.target);
       if (first) {
         disksLive = true;
-        Object.assign(first, { dock: 1, off: true, in: true, fromScale: first.railScale, fromFade: first.railFade });
-        first.from.copy(first.rail);
-        on.load?.(first.key);
+        first.state = "in";
+        inPose(first);
+        load(first);
       }
       // where the axis is sent; mid-drag (no target yet) the disk in stays in
       if (disksLive && rail.target) want = rail.target;
     }
-    const follow = 1 - Math.exp(-dt / 0.12);
     const coming = want && disks.get(want);
-    if (coming && !coming.off) {
-      // lift off where it stands, on its side of the case
-      Object.assign(coming, { off: true, fromScale: coming.railScale, fromFade: coming.railFade, wait: k.settle / 1000 });
-      coming.from.copy(coming.rail);
-      coming.side = Math.sign(coming.from.x) || 1;
-    }
-    for (const dk of disks.values()) {
-      const was = dk.dock;
-      if (dk === coming) {
-        if (dk.wait > 0) dk.wait -= dt;
-        else {
-          // the slot takes one at a time: it holds halfway while another is still on its way out
-          const busy = [...disks.values()].some((o) => o !== dk && o.dock > 0.45);
-          const next = dk.dock + dt / (k.insert / 1000);
-          dk.dock = Math.min(1, busy ? Math.min(next, Math.max(dk.dock, 0.55)) : next);
-        }
-      } else if (dk.off) {
-        // out of the slot, it passes the case on the side the new one doesn't (mid-flight it keeps its side)
-        if (was >= 1) dk.side = coming ? -coming.side : Math.sign(dk.rail.x) || 1;
-        dk.wait = 0;
-        dk.dock = Math.max(0, dk.dock - dt / (k.eject / 1000));
-        // back to its era, wherever that is by now
-        dk.from.lerp(dk.rail, follow);
-        dk.fromScale = lerp(dk.fromScale, dk.railScale, follow);
-        dk.fromFade = lerp(dk.fromFade, dk.railFade, follow);
-        if (dk.dock === 0 && dk.from.distanceToSquared(dk.rail) < 0.0025) dk.off = false;
+    if (coming && (coming.state === "rail" || (coming.state === "moving" && coming.dir < 0))) send(coming);
+
+    for (const d of disks.values()) {
+      if (d.state === "rail") railPose(d);
+      else if (d.state === "moving") {
+        let busy = false;
+        if (d.dir > 0) for (const o of disks.values()) busy ||= o !== d && o.onLine;
+        step(d, dt, busy);
+        // one gliding in counts as in once it's halfway into the slot (the rest is out of sight)
+        if (d.state === "moving" && d.dir > 0 && !drives() && inSlot(d.pos) && d.pos.z <= HALF_Z) load(d);
       }
     }
+    for (const d of disks.values()) d.onLine = d.state === "in" || (d.state === "moving" && onLineAt(d.pos));
+
     // the ones out of the Mac: those off the axis first, then the nearest the middle
     const list = [...disks.values()]
-      .filter((dk) => dk.dock < 1 && (dk.off || dk.railFade > 0.01))
-      .sort((a, b) => b.off - a.off || Math.abs(a.rail.x) - Math.abs(b.rail.x))
+      .filter((d) => d.state === "moving" || (d.state === "rail" && d.railFade > 0.01))
+      .sort((a, b) => (b.state === "moving") - (a.state === "moving") || Math.abs(a.rail.x) - Math.abs(b.rail.x))
       .slice(0, MAX_DISKS);
-    list.forEach((dk, i) => {
-      let tilt = 0;
-      let scale = dk.railScale;
-      let fade = dk.railFade;
-      let free = 0;
-      if (!dk.off) at.copy(dk.rail);
-      else {
-        buildPath(dk);
-        const total = path.len[path.n - 1];
-        const s = (1 - easeInOutSine(dk.dock)) * total;
-        along(s, at);
-        // upright off the axis and down beside the case; it tips flat crossing the chin, flat into the slot
-        tilt = (-Math.PI / 2) * (1 - smoothstep(path.mouth, path.beside, s));
-        // a real disk's size beside the case, the axis's size on it
-        scale = Math.exp(Math.log(dk.fromScale) * smoothstep(path.beside, total, s));
-        fade = lerp(1, dk.fromFade, smoothstep(lerp(path.beside, total, 0.6), total, s));
-        free = 1 - smoothstep(lerp(path.beside, total, 0.7), total, s);
-        dk.deep = s <= path.mouth * 0.5;
-      }
-      u.uDisk.value[i].set(at.x, at.y, at.z, tilt);
-      u.uDiskB.value[i].set(scale, fade, free, 0);
+    list.forEach((d, i) => {
+      u.uDisk.value[i].set(d.pos.x, d.pos.y, d.pos.z, d.tilt);
+      u.uDiskB.value[i].set(d.scale, d.fade, d.free, 0);
     });
     u.uDiskN.value = list.length;
-    // A disk counts as in once it's halfway into the slot (from the front the rest of the push is out of
-    // sight): its era comes up then. One going back out is out at its first move.
-    for (const dk of disks.values()) {
-      const isIn = dk === coming && (dk.dock >= 1 || (dk.off && dk.deep));
-      if (isIn && !dk.in) on.load?.(dk.key);
-      if (!isIn && dk.in) on.eject?.(dk.key);
-      dk.in = isIn;
-    }
   }
 
   // ---------- the dive ----------
