@@ -45,10 +45,10 @@ function bitsTexture(w, h, mip) {
  * @param look    a normalized look (look.js)
  * @param field   the field's look: { ink, background, pixelSize, shape }
  * @param on      { arrive(era), navigate(era), back(era), frame(p, phase),
- *                  rail() → { items: [{ key, x, y, fade, endX, endFade }], target } (the disks' places
- *                  on the axis, client px: each era's dot; endX: where it will be once the axis has
- *                  glided; fade: the axis's own toward the sides; target: the era the axis is sent to or
- *                  rests on, null mid-drag),
+ *                  rail() → { items: [{ key, x, y, fade }], target } (the disks' places on the axis,
+ *                  client px: each era's dot; fade: the axis's own toward the sides; target: the era the
+ *                  axis is sent to or rests on, null mid-drag; the caller holds the axis until its disk
+ *                  is in),
  *                  load(key), eject(key) (a disk has gone all the way in / starts coming out) }
  */
 export function createMac({ canvas, look: initialLook, field, on = {} }) {
@@ -374,16 +374,18 @@ export function createMac({ canvas, look: initialLook, field, on = {} }) {
   // ---------- the disks ----------
   // Each era's disk sits on the axis in its dot's place, on a plane `behind` the case: the Mac stands in
   // front of the axis, so a disk the axis carries past the middle goes behind it. The era the axis is
-  // sent to (a key, a tap, a drag let go) sends its disk off at once, while it is still beside the Mac:
-  // it lifts off where it stands, waits `settle`, then flies one curve at one eased pace, with no stops:
-  // toward you and down beside the case to the slot's height, across in front of the chin, tipping flat
-  // (label up, shutter first), and straight in. Leaving the era sends its disk back the same way, to where
-  // its era will rest. Off the axis it grows to a real disk's size beside the Mac.
+  // sent to (a key, a tap, a drag let go) sends its disk off at once; the axis holds still meanwhile (the
+  // lab keeps it until the disk is in), so nothing slides under a disk in flight. The one in the Mac
+  // comes out first, on the other side, and goes back to its era (at the needle, behind the case: the
+  // axis then carries it out). The new one lifts off where it stands and flies one curve at one eased
+  // pace, with no stops: toward you and down beside the case to the slot's height, across in front of the
+  // chin, tipping flat (label up, shutter first), and straight in. Off the axis it grows to a real disk's
+  // size beside the Mac.
   //
-  // A disk: rail (live: its era's dot, on the plane), aim (where its era will rest once the axis has
-  // glided), from (the flight's far end: frozen at lift-off, easing to the aim on the way back), each with
-  // a scale and a fade; side (±1, the side of the case it comes down on); dock (0 on the axis, 1 in: linear
-  // in time, eased along the path); wait (s before it flies); off (lifted off the axis).
+  // A disk: rail (live: its era's dot, on the plane), from (the flight's far end: frozen at lift-off,
+  // easing back onto the rail on the way back), each with a scale and a fade; side (±1, the side of the
+  // case it passes); dock (0 on the axis, 1 in: linear in time, eased along the path); wait (s before it
+  // flies); off (lifted off the axis).
   const disks = new Map();
   let disksLive = false; // the first rail starts with the disk at the needle already in
   let want = null;
@@ -452,11 +454,12 @@ export function createMac({ canvas, look: initialLook, field, on = {} }) {
     bz[3].set(besideX, mouth.y, zPass);
     bezier(NB);
     path.beside = path.len[path.n - 1];
-    // up and back to the axis (out from behind the case first, should its era be there)
+    // up and back to the axis: toward you off it, or, should its era be behind the case, out from behind
+    // it first (and back behind it, on the way back)
     const escape = Math.max(0, PASS_X + 1 - side * from.x);
     bz[0].set(besideX, mouth.y, zPass);
     bz[1].set(besideX + side * 0.35 * from.distanceTo(bz[0]), mouth.y, zPass);
-    bz[2].set(from.x + side * escape, from.y, from.z + 0.45 * (zPass - from.z));
+    bz[2].set(from.x + side * escape, from.y, lerp(from.z + 0.45 * (zPass - from.z), from.z, clamp01(escape / 4)));
     bz[3].copy(from);
     bezier(NA);
   }
@@ -474,7 +477,7 @@ export function createMac({ canvas, look: initialLook, field, on = {} }) {
 
   function newDisk(key) {
     const v = () => new THREE.Vector3();
-    return { key, rail: v(), railScale: 1, railFade: 0, aim: v(), aimScale: 1, aimFade: 0, from: v(), fromScale: 1, fromFade: 0, side: 1, dock: 0, wait: 0, off: false };
+    return { key, rail: v(), railScale: 1, railFade: 0, from: v(), fromScale: 1, fromFade: 0, side: 1, dock: 0, wait: 0, off: false, deep: false, in: false };
   }
 
   function updateDisks(dt, atRest) {
@@ -497,14 +500,12 @@ export function createMac({ canvas, look: initialLook, field, on = {} }) {
         if (!dk) disks.set(it.key, (dk = newDisk(it.key)));
         dk.railScale = scaleAt(onPlane(it.x, it.y, z, dk.rail));
         dk.railFade = it.fade;
-        dk.aimScale = scaleAt(onPlane(it.endX, it.y, z, dk.aim));
-        dk.aimFade = it.endFade;
       }
       for (const [key, dk] of disks) if (!seen.has(key) && !dk.off) disks.delete(key);
       const first = !disksLive && rail.target && disks.get(rail.target);
       if (first) {
         disksLive = true;
-        Object.assign(first, { dock: 1, off: true, fromScale: first.railScale, fromFade: first.railFade });
+        Object.assign(first, { dock: 1, off: true, in: true, fromScale: first.railScale, fromFade: first.railFade });
         first.from.copy(first.rail);
         on.load?.(first.key);
       }
@@ -512,15 +513,16 @@ export function createMac({ canvas, look: initialLook, field, on = {} }) {
       if (disksLive && rail.target) want = rail.target;
     }
     const follow = 1 - Math.exp(-dt / 0.12);
+    const coming = want && disks.get(want);
+    if (coming && !coming.off) {
+      // lift off where it stands, on its side of the case
+      Object.assign(coming, { off: true, fromScale: coming.railScale, fromFade: coming.railFade, wait: k.settle / 1000 });
+      coming.from.copy(coming.rail);
+      coming.side = Math.sign(coming.from.x) || 1;
+    }
     for (const dk of disks.values()) {
       const was = dk.dock;
-      if (dk.key === want) {
-        if (!dk.off) {
-          // lift off where it stands: its era glides on to the needle without it
-          Object.assign(dk, { off: true, fromScale: dk.railScale, fromFade: dk.railFade, wait: k.settle / 1000 });
-          dk.from.copy(dk.rail);
-          dk.side = Math.sign(dk.from.x) || 1;
-        }
+      if (dk === coming) {
         if (dk.wait > 0) dk.wait -= dt;
         else {
           // the slot takes one at a time: it holds halfway while another is still on its way out
@@ -529,19 +531,16 @@ export function createMac({ canvas, look: initialLook, field, on = {} }) {
           dk.dock = Math.min(1, busy ? Math.min(next, Math.max(dk.dock, 0.55)) : next);
         }
       } else if (dk.off) {
-        // out of the slot it comes out on the side its era will rest on (mid-flight it keeps its side)
-        if (was >= 1) dk.side = Math.sign(dk.aim.x) || 1;
+        // out of the slot, it passes the case on the side the new one doesn't (mid-flight it keeps its side)
+        if (was >= 1) dk.side = coming ? -coming.side : Math.sign(dk.rail.x) || 1;
         dk.wait = 0;
         dk.dock = Math.max(0, dk.dock - dt / (k.eject / 1000));
-        // its far end eases to where its era will rest; once it's down, onto the era itself
-        const to = dk.dock > 0 ? dk.aim : dk.rail;
-        dk.from.lerp(to, follow);
-        dk.fromScale = lerp(dk.fromScale, dk.dock > 0 ? dk.aimScale : dk.railScale, follow);
-        dk.fromFade = lerp(dk.fromFade, dk.dock > 0 ? dk.aimFade : dk.railFade, follow);
+        // back to its era, wherever that is by now
+        dk.from.lerp(dk.rail, follow);
+        dk.fromScale = lerp(dk.fromScale, dk.railScale, follow);
+        dk.fromFade = lerp(dk.fromFade, dk.railFade, follow);
         if (dk.dock === 0 && dk.from.distanceToSquared(dk.rail) < 0.0025) dk.off = false;
       }
-      if (was < 1 && dk.dock >= 1) on.load?.(dk.key);
-      if (was >= 1 && dk.dock < 1) on.eject?.(dk.key);
     }
     // the ones out of the Mac: those off the axis first, then the nearest the middle
     const list = [...disks.values()]
@@ -565,11 +564,20 @@ export function createMac({ canvas, look: initialLook, field, on = {} }) {
         scale = Math.exp(Math.log(dk.fromScale) * smoothstep(path.beside, total, s));
         fade = lerp(1, dk.fromFade, smoothstep(lerp(path.beside, total, 0.6), total, s));
         free = 1 - smoothstep(lerp(path.beside, total, 0.7), total, s);
+        dk.deep = s <= path.mouth * 0.5;
       }
       u.uDisk.value[i].set(at.x, at.y, at.z, tilt);
       u.uDiskB.value[i].set(scale, fade, free, 0);
     });
     u.uDiskN.value = list.length;
+    // A disk counts as in once it's halfway into the slot (from the front the rest of the push is out of
+    // sight): its era comes up then. One going back out is out at its first move.
+    for (const dk of disks.values()) {
+      const isIn = dk === coming && (dk.dock >= 1 || (dk.off && dk.deep));
+      if (isIn && !dk.in) on.load?.(dk.key);
+      if (!isIn && dk.in) on.eject?.(dk.key);
+      dk.in = isIn;
+    }
   }
 
   // ---------- the dive ----------

@@ -50,6 +50,7 @@
     "halo": 1.4,
     "insert": 1300,
     "eject": 750,
+    "pause": 300,
     "settle": 0,
     "arc": 3,
     "between": "keeps the last"

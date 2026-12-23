@@ -56,6 +56,7 @@ export const SCHEMA = {
     halo: { value: 1.4, min: 0, max: 8, step: 0.1, label: "clearing round it in flight (cm)" },
     insert: { value: 1300, min: 300, max: 3000, step: 50, label: "goes in (ms)" },
     eject: { value: 750, min: 200, max: 3000, step: 50, label: "comes out (ms)" },
+    pause: { value: 300, min: 0, max: 2000, step: 50, label: "once it's in, the axis waits (ms)" },
     settle: { value: 0, min: 0, max: 1000, step: 10, label: "lifted off, it waits before flying (ms)" },
     arc: { value: 3, min: 0.5, max: 15, step: 0.5, label: "passes in front of the Mac by (cm)" },
     between: { value: "keeps the last", options: ["asks for a disk", "keeps the last"], label: "between disks, the screen" },

@@ -162,6 +162,12 @@ const Axis = forwardRef(function Axis({ knobs, start = MAX, disabled = false, on
   const lit = useRef(new Set());
   const halfYears = () => Math.ceil(window.innerWidth / 2 / (ppy * scale())) + 2;
 
+  /** The era instance at a position (within half a year of it), or null. */
+  const eraKeyAt = (pos) => {
+    const i = nearest(pos, k.current.mode, MAX - MIN + k.current.gap);
+    return i && Math.abs(i.pos - pos) < 0.5 ? i.key : null;
+  };
+
   const snapTarget = useCallback((pos) => {
     const { snap, mode } = k.current;
     if (snap === "off") return null;
@@ -218,9 +224,14 @@ const Axis = forwardRef(function Axis({ knobs, start = MAX, disabled = false, on
       getTarget() {
         const s = m.current;
         if (s.drag?.moved || s.wheelAt || (s.target == null && s.vel !== 0)) return null;
-        const pos = s.target ?? s.pos;
-        const i = nearest(pos, k.current.mode, MAX - MIN + k.current.gap);
-        return i && Math.abs(i.pos - pos) < 0.5 ? i.key : null;
+        return eraKeyAt(s.target ?? s.pos);
+      },
+      /**
+       * Every frame of a glide (a key, a tap, a drag let go) first asks gate(eraKey): till it says yes,
+       * the axis keeps its target but holds still. A drag still moves it. Null lets it glide freely.
+       */
+      gate(fn) {
+        m.current.gate = fn;
       },
       /** The how-to line, so the field can clear the dots under it. (Not a phone's keys: their clear glass bends the dots.) */
       hintEl: () => hint.current,
@@ -240,11 +251,18 @@ const Axis = forwardRef(function Axis({ knobs, start = MAX, disabled = false, on
       const { friction, stiffness, mode, gap } = k.current;
       if (!s.drag) {
         if (s.target != null) {
-          const c = 2 * Math.sqrt(stiffness); // critically damped: no overshoot
-          for (let i = 0; i < 4; i++) {
-            const h = dt / 4;
-            s.vel += (stiffness * (s.target - s.pos) - c * s.vel) * h;
-            s.pos += s.vel * h;
+          if (s.gate && !s.gate(eraKeyAt(s.target))) {
+            // not yet (gate()): it keeps its target but comes to a quick stop where it is
+            s.vel *= Math.exp(-dt / 0.06);
+            s.pos += s.vel * dt;
+            if (Math.abs(s.vel) < 0.01) s.vel = 0;
+          } else {
+            const c = 2 * Math.sqrt(stiffness); // critically damped: no overshoot
+            for (let i = 0; i < 4; i++) {
+              const h = dt / 4;
+              s.vel += (stiffness * (s.target - s.pos) - c * s.vel) * h;
+              s.pos += s.vel * h;
+            }
           }
           // A trip waiting on the glide starts once the era is within a few px; the spring settles on.
           if (s.then && Math.abs(s.target - s.pos) < 0.02) {

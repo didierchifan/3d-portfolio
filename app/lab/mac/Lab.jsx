@@ -107,6 +107,7 @@ export default function Lab({ initialLook, initialSaved }) {
   const eraRef = useRef(era);
   eraRef.current = era;
   const loaded = useRef(null); // the path of the era whose disk is in the Mac
+  const loadedIn = useRef({ key: null, at: 0 }); // …its axis key, and when it went in
   const pending = useRef(null); // a dive waiting on a disk: an era's path, or "*" for whichever goes in
   const needle = useRef(era); // the era at the needle, as the axis says it
   const diskEvents = useRef({});
@@ -247,26 +248,30 @@ export default function Lab({ initialLook, initialSaved }) {
   );
 
   // ---------- the disks ----------
-  // Each era's disk sits on its dot (client px), read off the axis every frame, with where it will be
-  // once the axis has glided to its target (the era it's sent to: a key, a tap, a drag let go).
+  // The axis glides to an era (a key, a tap, a drag let go) only once that era's disk is in the Mac, and
+  // a moment more: it holds still meanwhile, so no disk flies across another one sliding by.
+  useEffect(() => {
+    const a = axis.current;
+    a?.gate?.((key) => {
+      const k = lookRef.current.disk;
+      return !k.show || !key || (loadedIn.current.key === key && performance.now() - loadedIn.current.at >= k.pause);
+    });
+    return () => a?.gate?.(null);
+  }, []);
+
+  // Each era's disk sits on its dot (client px), read off the axis every frame, with the era the axis is
+  // sent to.
   diskEvents.current = {
     rail: () => {
       const W = window.innerWidth;
-      const cx = W / 2;
-      // the axis fades out toward the sides (its mask, 14% each way): the disks with it
-      const fadeAt = (x) => Math.min(1, Math.max(0, Math.min(x, W - x) / (0.14 * W)));
       const target = axis.current?.getTarget?.() ?? null;
       const items = [];
       for (const el of root.current?.querySelectorAll(".hd-axis .hd-era") ?? []) {
         const dot = el.querySelector(".hd-era__dot")?.getBoundingClientRect();
         if (!dot) continue;
         const x = dot.left + dot.width / 2;
-        items.push({ key: el.dataset.era, x, y: dot.top + dot.height / 2, fade: fadeAt(x) });
-      }
-      const shift = (items.find((it) => it.key === target)?.x ?? cx) - cx;
-      for (const it of items) {
-        it.endX = it.x - shift;
-        it.endFade = fadeAt(it.endX);
+        // the axis fades out toward the sides (its mask, 14% each way): the disks with it
+        items.push({ key: el.dataset.era, x, y: dot.top + dot.height / 2, fade: Math.min(1, Math.max(0, Math.min(x, W - x) / (0.14 * W))) });
       }
       return { items, target };
     },
@@ -275,6 +280,7 @@ export default function Lab({ initialLook, initialSaved }) {
       const to = STATIONS.find((s) => s.path === pathOf(key));
       if (!to) return;
       loaded.current = to.path;
+      loadedIn.current = { key, at: performance.now() };
       eraRef.current = to;
       setEra(to);
       show(to);
@@ -283,6 +289,7 @@ export default function Lab({ initialLook, initialSaved }) {
     },
     eject: () => {
       loaded.current = null;
+      loadedIn.current = { key: null, at: 0 };
       if (lookRef.current.disk.between === "asks for a disk") mac.current?.setEmpty();
     },
   };
@@ -347,7 +354,14 @@ export default function Lab({ initialLook, initialSaved }) {
 
   // a handle for scripted captures
   useEffect(() => {
-    window.macLab = { set: (partial) => set(partial), seed: (s) => setSeed(s), dive: () => actions.current.dive(), back: () => actions.current.back() };
+    window.macLab = {
+      set: (partial) => set(partial),
+      seed: (s) => setSeed(s),
+      dive: () => actions.current.dive(),
+      back: () => actions.current.back(),
+      // for scripts: what is on the screen, which disk is in, the dive's phase
+      state: () => ({ era: eraRef.current?.year, loaded: loaded.current, loadedKey: loadedIn.current.key, target: axis.current?.getTarget?.() ?? null, phase: mac.current?.phase ?? null }),
+    };
     return () => delete window.macLab;
   }, [set]);
 
