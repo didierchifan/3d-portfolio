@@ -4,7 +4,7 @@ import path from "node:path";
 /** The file the homepage will import. Saving in the lab rewrites it: saving is shipping. */
 export const LOOK_FILE = "app/components/mac/look.json";
 /** The lab's history of saved looks (untracked). */
-export const SAVED_FILE = "app/lab/mac/saved.json";
+export const SAVED_FILE = "app/mac-lab/saved.json";
 
 const resolve = (file) => path.join(process.cwd(), file);
 

@@ -1,5 +1,6 @@
 // The Macintosh on the homepage's axis: every taste decision, with bounds that were tried at both ends.
-// The lab (/lab/mac, dev only) tunes them and saves look.json; normalizeLook clamps whatever it reads.
+// The lab (/mac-lab) tunes them; in development its Save writes look.json, which the homepage imports.
+// normalizeLook clamps whatever it reads.
 //
 // What never changes (the rules) lives in the code instead: the case's proportions (shader.js), a
 // 512 × 342 one-bit screen, Atkinson on the screen and Bayer on the body, and a dive that ends with the
@@ -12,7 +13,7 @@ export const SCHEMA = {
     yaw: { value: 0, min: -60, max: 60, step: 1, label: "turn (°)" },
     pitch: { value: 0, min: -10, max: 30, step: 0.5, label: "look down (°)" },
     fov: { value: 60, min: 12, max: 60, step: 1, label: "lens (° fov)" },
-    follow: { value: 5.5, min: 0, max: 15, step: 0.5, label: "turns to pointer (°)" },
+    follow: { value: 1.5, min: 0, max: 15, step: 0.5, label: "turns to pointer (°)" },
     axisLabels: { value: false, label: "axis labels at the needle (off: the screen has them)" },
   },
   body: {

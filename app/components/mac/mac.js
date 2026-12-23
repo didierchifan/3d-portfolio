@@ -1034,6 +1034,7 @@ export function createMac({ canvas, look: initialLook, field, on = {} }) {
   let raf = 0;
   let last = performance.now();
   let lastP = 0;
+  let hidden = false; // setHidden: out of sight (a phone's lock screen), it keeps time but doesn't draw
   function frame(now) {
     raf = requestAnimationFrame(frame);
     const dt = Math.min(0.1, (now - last) / 1000);
@@ -1088,7 +1089,7 @@ export function createMac({ canvas, look: initialLook, field, on = {} }) {
     u.uWindow.value.set(win.x, win.y, win.w, win.h);
     u.uSweep.value = sweepAt === -Infinity ? 1 : clamp01((now - sweepAt) / look.screen.sweep);
 
-    renderer.render(scene, camera);
+    if (!hidden) renderer.render(scene, camera);
     on.frame?.(p, dive.phase);
   }
   raf = requestAnimationFrame(frame);
@@ -1112,6 +1113,10 @@ export function createMac({ canvas, look: initialLook, field, on = {} }) {
     setLook,
     setContent,
     setEmpty,
+    /** Out of sight, it stops drawing (the disks and the dive keep time). */
+    setHidden(h) {
+      hidden = !!h;
+    },
     hitCase,
     hitScreen,
     dive: start,

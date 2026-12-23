@@ -6,7 +6,7 @@
     "yaw": 0,
     "pitch": 0,
     "fov": 60,
-    "follow": 5.5,
+    "follow": 1.5,
     "axisLabels": false
   },
   "body": {

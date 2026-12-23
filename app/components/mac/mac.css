@@ -1,0 +1,71 @@
+/* The homepage (MacHome.jsx): the dithered homepage underneath (home.css), the Mac's canvas over its
+   field. Its changes to the axis are scoped to .mac-home, so the dithered homepage at /controls keeps
+   its own. */
+
+/* over the field (same grid) and in front of the axis, the name and the hint (z-index 1): it stands on
+   the axis, which runs behind it and fades in its clearing. It takes no pointer, so the axis still drags. */
+.mac-home__canvas {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+
+/* the Mac's screen says the needle's era: the axis can leave its title, year and line to it */
+.mac-home[data-needle-labels="off"] .hd-era[data-side="now"] .hd-era__title,
+.mac-home[data-needle-labels="off"] .hd-era[data-side="now"] .hd-era__year,
+.mac-home[data-needle-labels="off"] .hd-axis__about {
+  visibility: hidden;
+}
+
+/* each era's disk sits on the axis in its dot's place, its text under it, clear of it whatever its size
+   (--mac-disk: its height, a share of the viewport's; --mac-gap: on screen): the year, then the title
+   (and under those, the needle's explanation, when the axis shows it). Inside the axis a px is
+   --hd-size px on screen. */
+.mac-home[data-disks] .hd-era__dot {
+  visibility: hidden;
+}
+
+.mac-home[data-disks] .hd-axis {
+  --mac-under: calc((var(--mac-disk) * 50dvh + var(--mac-gap)) / var(--hd-size, 1));
+}
+
+.mac-home[data-disks] .hd-era__year {
+  top: calc(50% + var(--mac-under) - 6px);
+}
+
+.mac-home[data-disks] .hd-era__title {
+  bottom: auto;
+  top: calc(50% + var(--mac-under) + var(--hd-text));
+}
+
+.mac-home[data-disks] .hd-axis__about {
+  top: calc(50% + var(--mac-under) + 2 * var(--hd-text) + 18px);
+}
+
+/* phones: the how-to line between ← and →, travel over → */
+.mac-home .hd-dock {
+  grid-template-areas:
+    ". . travel"
+    "prev hint next";
+}
+
+/* Phones open locked: the Mac waits out of sight with the axis, and settles in with it once slid, from a
+   little nearer, as the iPhone's icons did (home.css's hd-axis-in). */
+.mac-home[data-lock="locked"] .mac-home__canvas,
+.mac-home[data-lock="opening"] .mac-home__canvas {
+  visibility: hidden;
+}
+
+.mac-home[data-lock="open"] .mac-home__canvas {
+  animation: hd-axis-in 700ms cubic-bezier(0.23, 1, 0.32, 1) backwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mac-home[data-lock="open"] .mac-home__canvas {
+    animation: none;
+  }
+}

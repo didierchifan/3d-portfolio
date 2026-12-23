@@ -1,19 +1,19 @@
 // The era pages as screenshots, for the screen's "page" content: the time-travel lab's stand-ins
 // (1440 × 900 and 390 × 844). The page still to come shows "Soon".
-import homeShot from "../time-travel/shots/home.jpg";
-import homeMobileShot from "../time-travel/shots/home-mobile.jpg";
-import archShot from "../time-travel/shots/architecture.jpg";
-import archMobileShot from "../time-travel/shots/architecture-mobile.jpg";
-import presentShot from "../time-travel/shots/present.jpg";
-import presentMobileShot from "../time-travel/shots/present-mobile.jpg";
-import teachingShot from "../time-travel/shots/teaching.jpg";
-import teachingMobileShot from "../time-travel/shots/teaching-mobile.jpg";
-import pingpongShot from "../time-travel/shots/pingpong.jpg";
-import pingpongMobileShot from "../time-travel/shots/pingpong-mobile.jpg";
-import punctoranjShot from "../time-travel/shots/punctoranj.jpg";
-import punctoranjMobileShot from "../time-travel/shots/punctoranj-mobile.jpg";
-import soonShot from "../time-travel/shots/soon.jpg";
-import soonMobileShot from "../time-travel/shots/soon-mobile.jpg";
+import homeShot from "@/app/lab/time-travel/shots/home.jpg";
+import homeMobileShot from "@/app/lab/time-travel/shots/home-mobile.jpg";
+import archShot from "@/app/lab/time-travel/shots/architecture.jpg";
+import archMobileShot from "@/app/lab/time-travel/shots/architecture-mobile.jpg";
+import presentShot from "@/app/lab/time-travel/shots/present.jpg";
+import presentMobileShot from "@/app/lab/time-travel/shots/present-mobile.jpg";
+import teachingShot from "@/app/lab/time-travel/shots/teaching.jpg";
+import teachingMobileShot from "@/app/lab/time-travel/shots/teaching-mobile.jpg";
+import pingpongShot from "@/app/lab/time-travel/shots/pingpong.jpg";
+import pingpongMobileShot from "@/app/lab/time-travel/shots/pingpong-mobile.jpg";
+import punctoranjShot from "@/app/lab/time-travel/shots/punctoranj.jpg";
+import punctoranjMobileShot from "@/app/lab/time-travel/shots/punctoranj-mobile.jpg";
+import soonShot from "@/app/lab/time-travel/shots/soon.jpg";
+import soonMobileShot from "@/app/lab/time-travel/shots/soon-mobile.jpg";
 
 const SOON = { wide: soonShot.src, narrow: soonMobileShot.src };
 const SHOTS = {
