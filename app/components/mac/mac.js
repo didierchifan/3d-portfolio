@@ -408,6 +408,10 @@ export function createMac({ canvas, look: initialLook, field, on = {} }) {
   // …or, on a narrow screen, as far out as a whole disk still shows (over the case's corner, in front)
   const fit = { [-1]: PASS_X + 1.5, [1]: PASS_X + 1.5 };
   const besideX = (side) => side * Math.min(PASS_X, fit[side]);
+  // …and where even that is too tight (a phone), it waits under the case instead, in front of it, centred
+  // and clear of the buttons at the screen's foot. under.y: its centre (world); on: there's room.
+  const under = { on: false, y: 0 };
+  const UNDER_FLOOR = 130; // px kept clear at the screen's foot (the phone's arrows and hint)
   const LANE = 2 * DISK.W + 1.5; // a second disk set aside on a side waits this much further out
   const drives = () => look.disk.insertMode === "the drive takes it";
   const pops = () => look.disk.ejectMode === "pop, then lift";
@@ -416,8 +420,9 @@ export function createMac({ canvas, look: initialLook, field, on = {} }) {
   const popZ = () => MAC.ZF - DISK.H + look.disk.pop * LEN; // as far as the drive shoves it out
   const sunk = () => (drives() ? look.disk.drop / 10 : 0); // dropped onto the hub (cm)
   const inSlot = (p) => p.z < MOUTH_Z - 0.01 && Math.abs(p.x - SX) < 0.5;
-  // nearer the middle than beside the case, in front of it: on the slot's line
-  const onLineAt = (p) => Math.abs(p.x) < Math.abs(besideX(Math.sign(p.x) || 1)) - 0.5 && p.z > MAC.ZF - LEN;
+  // at the slot's height, nearer the middle than beside the case, in front of it: on the slot's line
+  const onLineAt = (p) =>
+    Math.abs(p.y - SY) < DISK.H + 1 && Math.abs(p.x) < Math.abs(besideX(Math.sign(p.x) || 1)) - 0.5 && p.z > MAC.ZF - LEN;
 
   const easeInOutSine = (t) => 0.5 - 0.5 * Math.cos(Math.PI * t);
   const timeAt = (f) => Math.acos(1 - 2 * clamp01(f)) / Math.PI; // when easeInOutSine reaches f
@@ -457,11 +462,21 @@ export function createMac({ canvas, look: initialLook, field, on = {} }) {
       const { y } = toClient(spot.set(side * PASS_X, SY, z));
       fit[side] = Math.max(MAC.W / 2, side * onPlane(side > 0 ? size.w - 8 : 8, y, z, spot).x - DISK.W);
     }
+    // too tight beside the case: under it, a little more than its own height below the case's foot
+    under.on = false;
+    if (Math.min(fit[-1], fit[1]) >= PASS_X) return;
+    const foot = toClient(spot.set(0, 0, MAC.ZF)).y;
+    const h = toClient(spot.set(0, -DISK.H, z)).y - toClient(spot.set(0, DISK.H, z)).y; // its height on screen
+    const floor = size.h - UNDER_FLOOR;
+    if (floor - foot < 1.4 * h) return; // no room under it either: beside it, as far out as it shows
+    const cy = Math.min(foot + 1.3 * h, floor - 0.5 * h);
+    under.on = true;
+    under.y = onPlane(toClient(spot.set(0, 0, z)).x, cy, z, spot).y;
   }
 
   // ---- paths: polylines walked by arc length, with marks (a, b) a leg's pose keys to ----
   const MAXP = 128;
-  const path = { pts: new Float32Array(MAXP * 3), len: new Float32Array(MAXP), n: 0, a: 0, b: 0 };
+  const path = { pts: new Float32Array(MAXP * 3), len: new Float32Array(MAXP), n: 0, a: 0, b: 0, c: 0 };
   const bz = Array.from({ length: 4 }, () => new THREE.Vector3());
   const tA = new THREE.Vector3();
   const tB = new THREE.Vector3();
@@ -487,7 +502,7 @@ export function createMac({ canvas, look: initialLook, field, on = {} }) {
   }
   function begin(p) {
     path.n = 0;
-    path.a = path.b = 0;
+    path.a = path.b = path.c = 0;
     push(p.x, p.y, p.z);
   }
   function lineTo(x, y, z, n) {
@@ -562,18 +577,36 @@ export function createMac({ canvas, look: initialLook, field, on = {} }) {
   }
 
   /** Out: from P in the slot straight out, flat, then across the chin to beside the case on its side (and,
-   *  set aside at the axis's height, up beside it). Marks: a clear of the slot, b beside the case. */
+   *  set aside at the axis's height, up beside it), or on a phone down under the case. Marks: a clear of
+   *  the slot, b where it's set aside, c off the slot's line. */
   function buildHand(P, side, lane = 0) {
     const pz = passZ();
-    const bx = besideX(side) + side * lane * LANE;
     begin(P);
     if (P.z < MOUTH_Z) lineTo(SX, SY, MOUTH_Z, 6);
     path.a = here();
+    if (under.on) {
+      // out of the slot toward you, then down in front of the chin, standing up as it goes
+      const ux = side * lane * LANE;
+      tA.set(SX, SY, pz);
+      tB.set(ux, lerp(under.y, SY, 0.5), pz);
+      tC.set(ux, under.y, pz);
+      curveTo(tA, tB, tC, 32);
+      path.b = here();
+      path.c = path.b;
+      for (let i = 0; i < path.n; i++) {
+        if (Math.abs(path.pts[i * 3 + 1] - SY) >= DISK.H + 1) {
+          path.c = path.len[i];
+          break;
+        }
+      }
+      return;
+    }
+    const bx = besideX(side) + side * lane * LANE;
     tA.set(SX, SY, pz);
     tB.set(bx - side * 0.55 * Math.abs(bx - SX), SY, pz);
     tC.set(bx, SY, pz);
     curveTo(tA, tB, tC, 32);
-    path.b = here();
+    path.b = path.c = here();
     if (look.disk.waits === "at the axis's height") {
       axisSpot(side, pz, lane, spot);
       tA.set(lerp(bx, spot.x, 0.8), SY, pz);
@@ -585,7 +618,8 @@ export function createMac({ canvas, look: initialLook, field, on = {} }) {
   /** Back: from P up and over, coming down onto T (its year) from `land` above it. */
   function buildBack(P, T) {
     begin(P);
-    let side = Math.sign(P.x) || 1;
+    const low = P.y < 0; // set aside under the case: it heads off along under it, then up to its year
+    let side = (low ? Math.sign(T.x) : Math.sign(P.x)) || 1;
     if (side * T.x < -PASS_X && P.z > -MAC.D / 2) {
       // its year is on the other side: carried across in front, low, under the screen
       const x2 = besideX(-side);
@@ -600,7 +634,8 @@ export function createMac({ canvas, look: initialLook, field, on = {} }) {
     // its year behind the case: it comes at it from outside the case
     const escape = Math.max(0, PASS_X + 1 - side * T.x);
     const land = look.disk.land;
-    tA.set(lerp(tC.x, T.x, 0.35), Math.max(tC.y, T.y) + land, tC.z);
+    if (low) tA.set(lerp(tC.x, T.x, 0.5), tC.y, tC.z);
+    else tA.set(lerp(tC.x, T.x, 0.35), Math.max(tC.y, T.y) + land, tC.z);
     tB.set(T.x + side * escape, T.y + land, T.z);
     curveTo(tA, tB, T, 40);
   }
@@ -820,7 +855,7 @@ export function createMac({ canvas, look: initialLook, field, on = {} }) {
       if (L.kind === "hand") {
         const from = L === o.leg ? o.p0 : queue.some((q) => q.kind === "pop") ? popAt.set(SX, SY, popZ()) : o.pos;
         buildHand(from, o.side, o.lane);
-        return t + Math.max(0, timeAt(path.b / here()) * dur - used);
+        return t + Math.max(0, timeAt(path.c / here()) * dur - used);
       }
       if (L.kind === "back") return t + Math.max(0, 0.35 * dur - used);
       if (L.cond) return t;
@@ -833,7 +868,7 @@ export function createMac({ canvas, look: initialLook, field, on = {} }) {
   function waitingOn(side, o) {
     let n = 0;
     for (const x of disks.values()) {
-      if (x === o || x.state !== "moving" || x.dir > 0 || x.side !== side) continue;
+      if (x === o || x.state !== "moving" || x.dir > 0 || (!under.on && x.side !== side)) continue;
       if (x.leg?.kind === "hand" || x.leg?.cond || x.legs.some((L) => L.kind === "hand")) n++;
     }
     return n;
