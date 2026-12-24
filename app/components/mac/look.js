@@ -89,6 +89,14 @@ export const SCHEMA = {
     flatten: { value: 0.6, min: 0, max: 0.98, step: 0.01, label: "glass flattens from" },
     resolveFrom: { value: 0.8, min: 0.3, max: 0.98, step: 0.01, label: "resolves from" },
     resolve: { value: "bayer", options: ["bayer", "sweep", "fade"], label: "resolve style" },
+    // what the screen resolves into: the era's page itself, live, at the window's size (exact at the
+    // match), or its screenshot (taken at 1440 × 900, fitted to the window)
+    page: { value: "live", options: ["live", "screenshot"], label: "resolves into" },
+    // the page loads on this page's thread, and a heavy one (a 3D scene) stops everything for a moment:
+    // the Mac reads the disk first, the watch on its screen, still, until the page has drawn. At most
+    // this: a page not drawn by then is left, and the dive resolves into the screenshot. 0: no reading,
+    // the page loads during the dive (and may stop it for a moment)
+    wait: { value: 1500, min: 0, max: 4000, step: 50, label: "reads the disk for, at most (ms)" },
     // going on to the page, the hold is the least the last frame stays: it stays until the page has drawn
     hold: { value: 700, min: 0, max: 4000, step: 50, label: "hold inside (ms)" },
     // …the page shows under it: at rest, as the screen showed it, or playing its entrance (from blank)…

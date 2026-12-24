@@ -18,6 +18,7 @@ import DartsBoard from "./darts/DartsBoard";
 import { frameDartboard, holdCamera, timeAxisHeight } from "./darts/camera";
 import { BOARD } from "./darts/board";
 import { dartsLayout } from "./darts/layout";
+import { inPreview } from "../components/time-travel/ready";
 
 const BATALEON_TEXTURE = "/isometric-room/3d-model/bataleon.webp";
 
@@ -87,6 +88,9 @@ export default function Model({ cameraControlsRef, ...props }) {
     () => typeof window !== "undefined" && window.self !== window.top
   );
   const showMonitorSite = isDesktop && !isEmbedded;
+  // the homepage's Mac shows this room in its screen as a still picture: the laptop's live site would
+  // only load (and count a visit) to be left out of it (components/mac/live.js)
+  const [inMacScreen] = useState(() => typeof window !== "undefined" && inPreview());
 
   //active tooltip state
   const [activeToolTip, setActiveTooltip] = useState(null);
@@ -472,7 +476,7 @@ export default function Model({ cameraControlsRef, ...props }) {
             className="hidden md:block"
           >
             <div className="hidden md:block" wrapperclass="iframe--div">
-              <iframe src="https://punctoranj.ro/" />
+              {!inMacScreen && <iframe src="https://punctoranj.ro/" />}
             </div>
           </Html>
         </mesh>

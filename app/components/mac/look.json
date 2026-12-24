@@ -76,6 +76,8 @@
     "flatten": 0.6,
     "resolveFrom": 0.8,
     "resolve": "bayer",
+    "page": "live",
+    "wait": 1500,
     "hold": 700,
     "entrance": "at rest",
     "lead": 300,

@@ -4,6 +4,7 @@
 // the dive's last frame stays: a still copy over everything, as a trip between eras keeps its cover
 // (time-travel/TimeTravel.jsx). The page mounts under it holding its entrance (time-travel/ready.js);
 // once it has drawn, by its station's `ready` rule, the frame dissolves into it and the page enters.
+// When the page itself was on the screen (live.js), its frame is the cover: the same page, at 1:1.
 
 import { ARRIVE_EVENT, READY_EVENT, TRAVELLING_ATTR, announceSettled } from "@/app/components/time-travel/ready";
 import { cleanPath } from "@/app/components/time-travel/stations";
@@ -56,6 +57,7 @@ let busy = false;
  * @param era         the station going to (stations.js)
  * @param go          changes the route
  * @param draw(g, w, h)  draws the dive's last frame into a 2D context
+ * @param frame       or: the page itself, live, already on the screen at 1:1 (live.js), to stay as the cover
  * @param background  under the frame, where it's clear (the field's background)
  * @param hold        the least time the frame stays (ms)
  * @param seen        a page with an entrance shows at rest (whenArrived's `seen`), as the screen showed it
@@ -64,22 +66,35 @@ let busy = false;
  * @param style       the dive's resolve style: "bayer" gives way cell by cell, "sweep" top down, "fade"
  * @param cell        a dither cell, CSS px (the field's)
  */
-export function arrive({ era, go, draw, background = "#181818", hold = 700, seen = true, lead = 300, reveal = 600, style = "bayer", cell = 4 }) {
+export function arrive({ era, go, draw, frame = null, background = "#181818", hold = 700, seen = true, lead = 300, reveal = 600, style = "bayer", cell = 4 }) {
   if (busy) return;
   busy = true;
   const t0 = performance.now();
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  const cover = document.createElement("canvas");
-  cover.width = Math.round(window.innerWidth * dpr);
-  cover.height = Math.round(window.innerHeight * dpr);
-  cover.setAttribute("aria-hidden", "true");
-  // over everything, and taking the presses meant for a page no one can see yet
-  Object.assign(cover.style, { position: "fixed", inset: "0", width: "100%", height: "100%", zIndex: "1000", pointerEvents: "auto" });
-  const g = cover.getContext("2d");
-  g.fillStyle = background;
-  g.fillRect(0, 0, cover.width, cover.height);
-  draw(g, cover.width, cover.height);
-  document.body.appendChild(cover);
+  let cover = frame;
+  let g = null;
+  let shield = null;
+  if (frame) {
+    // the page itself is the cover: over everything now (the real page's axis comes in under it). Its
+    // page is a picture and takes no presses: a clear sheet over it takes them, as the canvas does
+    Object.assign(frame.style, { zIndex: "1000", transform: "none" });
+    shield = document.createElement("div");
+    shield.setAttribute("aria-hidden", "true");
+    Object.assign(shield.style, { position: "fixed", inset: "0", zIndex: "1001", pointerEvents: "auto" });
+    document.body.appendChild(shield);
+  } else {
+    cover = document.createElement("canvas");
+    cover.width = Math.round(window.innerWidth * dpr);
+    cover.height = Math.round(window.innerHeight * dpr);
+    cover.setAttribute("aria-hidden", "true");
+    // over everything, and taking the presses meant for a page no one can see yet
+    Object.assign(cover.style, { position: "fixed", inset: "0", width: "100%", height: "100%", zIndex: "1000", pointerEvents: "auto" });
+    g = cover.getContext("2d");
+    g.fillStyle = background;
+    g.fillRect(0, 0, cover.width, cover.height);
+    draw(g, cover.width, cover.height);
+    document.body.appendChild(cover);
+  }
 
   // The page that mounts under it holds its entrance until the frame gives way (whenArrived), and since
   // nothing moves under a still frame, a heavy page may do its first work at once (whenSettled).
@@ -114,9 +129,43 @@ export function arrive({ era, go, draw, background = "#181818", hold = 700, seen
     if (seen) await pictures();
     // …and gives way once the page has shown itself, and not before the hold is out.
     await delay(Math.max(lead, hold - (performance.now() - t0)));
-    dissolve(cover, g, window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : reveal, style, Math.max(1, Math.round(cell * dpr)));
+    const ms = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : reveal;
+    if (g) dissolve(cover, g, ms, style, Math.max(1, Math.round(cell * dpr)));
+    else {
+      shield.remove();
+      dissolveElement(cover, ms, style, Math.max(1, Math.round(cell)));
+    }
     busy = false;
   });
+}
+
+/** The live frame gives way to the real page under it, the same way, through a mask. */
+function dissolveElement(el, ms, style, cell) {
+  el.style.pointerEvents = "none";
+  if (ms <= 0) return el.remove();
+  const tile = document.createElement("canvas");
+  tile.width = tile.height = 8 * cell;
+  const tg = tile.getContext("2d");
+  const size = `${8 * cell}px ${8 * cell}px`;
+  const start = performance.now();
+  const step = (now) => {
+    const t = Math.min(1, (now - start) / ms);
+    const k = easeInOut(t);
+    if (style === "fade") el.style.opacity = String(1 - k);
+    else if (style === "sweep") el.style.clipPath = `inset(${k * 100}% 0 0 0)`;
+    else {
+      // the mask keeps the cells whose threshold the dissolve hasn't reached
+      const n = Math.round(k * 64);
+      tg.clearRect(0, 0, tile.width, tile.height);
+      tg.fillStyle = "#000";
+      for (let i = 0; i < 64; i++) if (BAYER[i] >= n) tg.fillRect((i % 8) * cell, Math.floor(i / 8) * cell, cell, cell);
+      const url = `url(${tile.toDataURL()})`;
+      Object.assign(el.style, { maskImage: url, webkitMaskImage: url, maskSize: size, webkitMaskSize: size, maskRepeat: "repeat", webkitMaskRepeat: "repeat" });
+    }
+    if (t < 1) requestAnimationFrame(step);
+    else el.remove();
+  };
+  requestAnimationFrame(step);
 }
 
 /** The frame gives way to the page under it, then goes. */

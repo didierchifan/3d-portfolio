@@ -207,9 +207,47 @@ export function atkinson(lum, w, h) {
   return out;
 }
 
+// The watch: the Mac at work (reading a disk). Our drawing, 16 × 16: X ink, o its white edge, the
+// rest left as it is. Its hands say three o'clock.
+const WATCH = [
+  "    oXXXXXXo    ",
+  "    oXooooXo    ",
+  "   ooXXXXXXoo   ",
+  "  ooXooooooXoo  ",
+  " ooXoooXooooXoo ",
+  " oXooooXoooooXo ",
+  " oXooooXoooooXo ",
+  " oXooooXXXXooXXX",
+  " oXooooooooooXXX",
+  " oXooooooooooXo ",
+  " oXooooooooooXo ",
+  " ooXooooooooXoo ",
+  "  ooXooooooXoo  ",
+  "   ooXXXXXXoo   ",
+  "    oXooooXo    ",
+  "    oXXXXXXo    ",
+];
+
+/** Stamps the watch, `u` bits a cell, in the middle of `box`, onto the one-bit picture. */
+function stampWatch(bits, w, h, box, u = Math.max(2, Math.round(Math.min(box.w, box.h) / 110))) {
+  const ox = Math.round(box.x + box.w / 2 - 8 * u);
+  const oy = Math.round(box.y + box.h / 2 - 8 * u);
+  WATCH.forEach((row, r) => {
+    for (let c = 0; c < 16; c++) {
+      const ch = row[c];
+      if (ch === " ") continue;
+      const v = ch === "X" ? 0 : 255;
+      for (let y = oy + r * u; y < oy + (r + 1) * u; y++) {
+        if (y < 0 || y >= h) continue;
+        for (let x = ox + c * u; x < ox + (c + 1) * u; x++) if (x >= 0 && x < w) bits[y * w + x] = v;
+      }
+    }
+  });
+}
+
 let rasterCanvas = null;
 
-/** The tube's picture: `content` at 512 × 342, one bit (255 lit, 0 dark). */
+/** The tube's picture: `content` at 512 × 342, one bit (255 lit, 0 dark); `content.watch`, the watch over it. */
 export function renderBits(content, look, fonts, aspect) {
   const { w, h } = RASTER;
   rasterCanvas ??= Object.assign(document.createElement("canvas"), { width: w, height: h });
@@ -230,7 +268,16 @@ export function renderBits(content, look, fonts, aspect) {
     const v = Math.min(1, Math.max(0, (g - 0.5) * contrast + 0.5 + bias));
     lum[i] = LINEAR[Math.round(v * 255)];
   }
-  return atkinson(lum, w, h);
+  const bits = atkinson(lum, w, h);
+  if (content.watch) stampWatch(bits, w, h, box);
+  return bits;
+}
+
+/** The watch over a picture renderBits made (for a screen of this aspect), in place. */
+export function watchOver(bits, aspect) {
+  const { w, h } = RASTER;
+  const win = matchWindow(aspect);
+  stampWatch(bits, w, h, { x: win.x * w, y: win.y * h, w: win.w * w, h: win.h * h });
 }
 
 /** The phosphor's bloom: the bits averaged into a quarter-size buffer and blurred twice. */

@@ -95,6 +95,7 @@ uniform vec4  uWindow;              // the match window, texture space: x, y (to
 uniform float uFlat;                // 0..1: the glass flattening as the camera arrives
 uniform float uResolve;             // 0..1: the tube becoming the page
 uniform int   uResolveStyle;        // 0 bayer, 1 sweep, 2 fade
+uniform float uLive;                // 1: the page itself lies under the canvas (live.js): resolved, the screen clears
 uniform int   uLogo;                // 0 none, 1 the rainbow apple, 2 in the field's ink
 
 #define MAX_DISKS ${MAX_DISKS}
@@ -376,7 +377,7 @@ bool inShape(vec2 f) {
 
 // The tube, read along the fragment's own ray: crisp pixels, the sweep, glow, scan lines, and the
 // resolve into the page. Computed for every fragment (so its texture reads stay in uniform flow).
-vec3 tube(vec3 rd, vec2 cell) {
+vec4 tube(vec3 rd, vec2 cell) {
   float tg = rd.z < -1e-4 ? (ZG - uCamPos.z) / rd.z : 1e4;
   vec2 g = (uCamPos + rd * tg).xy - SC;      // cm from the screen's centre
   vec2 sp = g / RASTER;                      // -1..1 across the raster
@@ -423,7 +424,9 @@ vec3 tube(vec3 rd, vec2 cell) {
   float glare = pow(max(dot(refl, uLight), 0.0), 24.0) + 0.3 * smoothstep(0.1, 0.5, refl.y);
   glare *= uGlare * (1.0 - uFlat) * (1.0 - uResolve);
   c = mix(c, mix(c, uPhosphor, 0.55), step(bayer8(cell), glare));
-  return c;
+  // live: where the window has resolved, the canvas clears and the page under it shows, the glass flat
+  float clear = uLive * r * inWindow * step(edge, 0.0) * step(0.999, uFlat);
+  return vec4(c, 1.0 - clear);
 }
 
 void main() {
@@ -432,7 +435,7 @@ void main() {
   float block = uSnap > 0.5 ? uDot * 8.0 : uDot;
   vec2 at = (floor(frag / block) + 0.5) * block;
   vec3 rdDot = rayDir(at);
-  vec3 screen = tube(rayDir(frag), cell);
+  vec4 screen = tube(rayDir(frag), cell);
 
   float nearest;
   float t = march(uCamPos, rdDot, nearest);
@@ -471,7 +474,7 @@ void main() {
   }
   int mat = materialAt(p);
   if (mat == 1) {
-    outColor = vec4(screen, 1.0);
+    outColor = screen;
     return;
   }
   if (mat == 3) {

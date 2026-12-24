@@ -7,7 +7,7 @@
 // the screen's pixel n is the viewport's pixel n. Whatever comes next (the era page) can cut in.
 import * as THREE from "three";
 import { DISK, FRAGMENT, MAC, MAX_DISKS, VERTEX } from "./shader";
-import { GLOW, RASTER, loadFonts, matchWindow, renderBits, renderGlow, renderSource, siteFonts } from "./screen";
+import { GLOW, RASTER, loadFonts, renderBits, renderGlow, renderSource, siteFonts, watchOver } from "./screen";
 
 const DEG = Math.PI / 180;
 const SHAPES = ["square", "circle", "triangle", "diamond"];
@@ -44,7 +44,7 @@ function bitsTexture(w, h, mip) {
  * @param canvas  a canvas over the field, the viewport's size
  * @param look    a normalized look (look.js)
  * @param field   the field's look: { ink, background, pixelSize, shape }
- * @param on      { arrive(era), navigate(era), back(era), frame(p, phase),
+ * @param on      { arrive(era), navigate(era, { live }) (live: the page itself is on the screen), back(era), frame(p, phase),
  *                  rail() → { items: [{ key, x, y, fade, endX, endFade }], target } (the disks' places
  *                  on the axis, client px: each era's dot; fade: the axis's own toward the sides; endX,
  *                  endFade: the same once the axis has brought the target under the needle; target: the
@@ -106,6 +106,7 @@ export function createMac({ canvas, look: initialLook, field, on = {} }) {
     uFlat: { value: 0 },
     uResolve: { value: 0 },
     uResolveStyle: { value: 0 },
+    uLive: { value: 0 },
     uLogo: { value: 1 },
     uDiskN: { value: 0 },
     uDisk: { value: Array.from({ length: MAX_DISKS }, () => new THREE.Vector4()) },
@@ -152,6 +153,8 @@ export function createMac({ canvas, look: initialLook, field, on = {} }) {
   let sweepAt = -Infinity;
   let pageTimer = 0;
   let sourceKey = "";
+  let reading = false; // the dive waits on its page: the watch on the screen (setBusy)
+  let plain = null; // …and the picture without it, to put back as it sets off ({ bits, glow })
 
   const modeOf = () => (look.screen.content === "page" ? "page" : "card");
   /** What the page at the resolve is: "card, then page" resolves into the page. */
@@ -159,7 +162,8 @@ export function createMac({ canvas, look: initialLook, field, on = {} }) {
 
   function pushBits(mode, sweep = true) {
     if (!content && mode !== "empty") return;
-    const c = mode === "empty" ? { mode, blink } : { era: content.era, mode, shot: content.shot };
+    plain = null;
+    const c = mode === "empty" ? { mode, blink } : { era: content.era, mode, shot: content.shot, watch: reading };
     if (mode === "page" && !c.shot) c.mode = "card";
     const data = renderBits(c, look.screen, fonts, size.w / size.h);
     // finish any sweep under way: what was coming in is now what's going
@@ -237,6 +241,29 @@ export function createMac({ canvas, look: initialLook, field, on = {} }) {
       blink = !blink;
       pushBits("empty", false);
     }, 600);
+  }
+  /**
+   * The Mac reading a disk: the watch on the screen, over what it shows. Stamped on the picture there
+   * and taken off by putting the picture back, not by drawing it again: that takes a few frames' time,
+   * and it would land as the camera sets off.
+   */
+  function setBusy(on) {
+    if (reading === on) return;
+    reading = on;
+    if (empty || !content) return;
+    const nb = u.uBitsB.value;
+    const ng = u.uGlowB.value;
+    if (on) {
+      plain = { bits: nb.image.data.slice(), glow: ng.image.data.slice() };
+      watchOver(nb.image.data, size.w / size.h);
+      ng.image.data.set(renderGlow(nb.image.data));
+    } else if (plain) {
+      nb.image.data.set(plain.bits);
+      ng.image.data.set(plain.glow);
+      plain = null;
+    } else return pushBits(shown ?? modeOf(), false); // drawn again while it read: drawn again without
+    nb.needsUpdate = true;
+    ng.needsUpdate = true;
   }
   function stopBlink() {
     empty = false;
@@ -353,6 +380,42 @@ export function createMac({ canvas, look: initialLook, field, on = {} }) {
       .addScaledVector(cam.right, ndcX * cam.tanH * (size.w / size.h))
       .addScaledVector(cam.up, ndcY * cam.tanH)
       .normalize();
+  }
+
+  /** The match window in the raster's texture space, from the glass's own proportions (the camera's
+   *  match is computed from them): exactly what becomes the viewport. The bits' layout uses the pixel
+   *  grid's (512 × 342, screen.js matchWindow), a twentieth of a percent apart: past a pixel at the match. */
+  function glassWindow() {
+    const aspect = size.w / size.h;
+    const ra = MAC.RASTER[0] / MAC.RASTER[1];
+    const w = aspect >= ra ? 1 : aspect / ra;
+    const h = aspect >= ra ? ra / aspect : 1;
+    return { x: (1 - w) / 2, y: (1 - h) / 2, w, h };
+  }
+
+  /** A world point → client px (the camera as last placed), into out[i], out[i + 1]. */
+  const rel = new THREE.Vector3();
+  function project(x, y, z, out, i) {
+    rel.set(x, y, z).sub(cam.pos);
+    const depth = rel.dot(cam.fwd);
+    const nx = rel.dot(cam.right) / (depth * cam.tanH * (size.w / size.h));
+    const ny = rel.dot(cam.up) / (depth * cam.tanH);
+    out[i] = ((nx + 1) / 2) * size.w;
+    out[i + 1] = ((1 - ny - cam.shift) / 2) * size.h;
+  }
+
+  /** The screen's match window (the part of the raster that becomes the viewport) as it stands on the
+   *  flat glass, projected: client px, top left, top right, bottom right, bottom left. At the match it is
+   *  the viewport's own corners. */
+  const corners = new Array(8).fill(0);
+  function windowQuad() {
+    const win = glassWindow();
+    const xs = [win.x, win.x + win.w, win.x + win.w, win.x];
+    const ys = [win.y, win.y, win.y + win.h, win.y + win.h];
+    for (let i = 0; i < 4; i++) {
+      project(MAC.SC[0] + (2 * xs[i] - 1) * MAC.RASTER[0], MAC.SC[1] + (1 - 2 * ys[i]) * MAC.RASTER[1], MAC.ZG, corners, i * 2);
+    }
+    return corners;
   }
 
   /** Is a client point on the case (its box: the rounded corners are a few px off)? */
@@ -1005,8 +1068,20 @@ export function createMac({ canvas, look: initialLook, field, on = {} }) {
 
   function start(era) {
     if (dive.phase !== "idle") return false;
-    dive.phase = "in";
     dive.era = era;
+    dive.t0 = performance.now();
+    // its page still loading: the Mac reads the disk first, still, the watch on its screen
+    if (look.dive.wait > 0 && live?.loading(era)) {
+      dive.phase = "reading";
+      setBusy(true);
+    } else go();
+    return true;
+  }
+
+  /** The camera sets off. */
+  function go() {
+    setBusy(false);
+    dive.phase = "in";
     dive.t0 = performance.now();
     pushSource();
     // "card, then page": the page sweeps in now if it hasn't yet
@@ -1014,10 +1089,13 @@ export function createMac({ canvas, look: initialLook, field, on = {} }) {
       clearTimeout(pageTimer);
       pushBits("page");
     }
-    return true;
   }
 
   function back() {
+    if (dive.phase === "reading") {
+      setBusy(false);
+      return end();
+    }
     if (dive.phase === "arrived" || dive.phase === "in" || dive.phase === "gone") {
       dive.phase = "out";
       dive.t0 = performance.now();
@@ -1035,6 +1113,9 @@ export function createMac({ canvas, look: initialLook, field, on = {} }) {
   let last = performance.now();
   let lastP = 0;
   let hidden = false; // setHidden: out of sight (a phone's lock screen), it keeps time but doesn't draw
+  let live = null; // setLive: the era's page itself, under the canvas (live.js)
+  let liveChosen = false;
+  let liveOn = false;
   function frame(now) {
     raf = requestAnimationFrame(frame);
     const dt = Math.min(0.1, (now - last) / 1000);
@@ -1043,6 +1124,15 @@ export function createMac({ canvas, look: initialLook, field, on = {} }) {
 
     let p = 0;
     let goNow = false; // on to the page, once this frame is drawn
+    // the page has drawn: the dive goes. Read long enough, it goes without it, into the screenshot: a
+    // page still loading would stop the camera on the way.
+    if (dive.phase === "reading") {
+      if (live?.ready(dive.era)) go();
+      else if (now - dive.t0 >= d.wait) {
+        live?.release();
+        go();
+      }
+    }
     if (dive.phase === "in") {
       p = clamp01((now - dive.t0) / d.ms);
       if (p >= 1) {
@@ -1090,15 +1180,26 @@ export function createMac({ canvas, look: initialLook, field, on = {} }) {
     u.uCamUp.value.copy(cam.up);
     u.uTanH.value = cam.tanH;
     u.uShift.value.set(0, cam.shift);
-    u.uFlat.value = smoothstep(d.flatten, 1, p);
+    // the glass is flat by the time it resolves, so the page can show through it as it is (live.js)
+    u.uFlat.value = smoothstep(d.flatten, Math.max(d.resolveFrom, d.flatten + 0.01), p);
     u.uResolve.value = clamp01((p - d.resolveFrom) / (1 - d.resolveFrom));
-    const win = matchWindow(size.w / size.h);
+    // the page itself or its screenshot: chosen as the resolve begins, the page if it has drawn by then
+    if (p <= d.resolveFrom || dive.phase === "idle") {
+      liveChosen = false;
+      liveOn = false;
+    } else if (!liveChosen) {
+      liveChosen = true;
+      liveOn = !!live?.ready(dive.era);
+    }
+    u.uLive.value = liveOn ? 1 : 0;
+    live?.show(windowQuad());
+    const win = glassWindow();
     u.uWindow.value.set(win.x, win.y, win.w, win.h);
     u.uSweep.value = sweepAt === -Infinity ? 1 : clamp01((now - sweepAt) / look.screen.sweep);
 
     if (!hidden) renderer.render(scene, camera);
     on.frame?.(p, dive.phase);
-    if (goNow) on.navigate?.(dive.era);
+    if (goNow) on.navigate?.(dive.era, { live: liveOn });
   }
   raf = requestAnimationFrame(frame);
 
@@ -1121,6 +1222,10 @@ export function createMac({ canvas, look: initialLook, field, on = {} }) {
     setLook,
     setContent,
     setEmpty,
+    /** The era's page itself, to show through the screen as it resolves: { loading(era), ready(era), show(quad), release() } (live.js). */
+    setLive(l) {
+      live = l;
+    },
     /** Out of sight, it stops drawing (the disks and the dive keep time). */
     setHidden(h) {
       hidden = !!h;

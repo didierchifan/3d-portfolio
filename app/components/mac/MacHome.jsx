@@ -27,6 +27,7 @@ import "@/app/components/home/home.css";
 
 import { createMac } from "./mac";
 import { arrive } from "./arrive";
+import { createLive } from "./live";
 import { normalizeLook } from "./look";
 import LOOK from "./look.json";
 import { isNarrow, loadShot } from "./shots";
@@ -82,6 +83,7 @@ export default function MacHome({ look = SHIPPED_LOOK, preview = LIVE, apiRef = 
   const nameRef = useRef(null);
   const gate = useRef(null);
   const mac = useRef(null);
+  const live = useRef(null); // the era's page itself, loaded once a trip is asked for (live.js)
   const travel = useRef(null);
   travel.current ??= createTravel();
   const progress = useRef(0);
@@ -150,13 +152,17 @@ export default function MacHome({ look = SHIPPED_LOOK, preview = LIVE, apiRef = 
             setMoving(busy);
           }
         },
-        // the dive's last frame holds over the route change, then dissolves into the page (arrive.js)
-        navigate: (to) => {
+        // the page on the screen (itself, or the dive's last frame) holds over the route change, then
+        // dissolves into the page (arrive.js)
+        navigate: (to, { live: shown } = {}) => {
           const d = lookRef.current.dive;
+          const frame = shown ? live.current?.take() : null;
+          if (!frame) live.current?.release();
           arrive({
             era: to,
             go: () => router.push(to.path),
             draw: (g, w, h) => mac.current?.snapshot(g, w, h),
+            frame,
             background: home.look.background,
             hold: d.hold,
             seen: d.entrance === "at rest",
@@ -166,15 +172,22 @@ export default function MacHome({ look = SHIPPED_LOOK, preview = LIVE, apiRef = 
             cell: home.look.pixelSize,
           });
         },
+        // backed out of the dive: the page it loaded goes
+        back: () => live.current?.release(),
         rail: () => diskEvents.current.rail(),
         load: (key) => diskEvents.current.load(key),
         eject: (key) => diskEvents.current.eject(key),
       },
     });
     mac.current = m;
+    const l = createLive();
+    live.current = l;
+    m.setLive(l);
     return () => {
       m.destroy();
       mac.current = null;
+      l.destroy();
+      live.current = null;
     };
   }, [home, router]);
 
@@ -231,6 +244,11 @@ export default function MacHome({ look = SHIPPED_LOOK, preview = LIVE, apiRef = 
     show(needle.current);
   }, [disksOn, show]);
 
+  /** Starts loading an era's page for the end of the dive (live.js), unless the screen resolves into screenshots. */
+  const prepareLive = (to) => {
+    if (lookRef.current.dive.page === "live") live.current?.prepare(to);
+  };
+
   const diveInto = useCallback(
     async (to) => {
       if (!mac.current || mac.current.phase !== "idle") return;
@@ -240,6 +258,9 @@ export default function MacHome({ look = SHIPPED_LOOK, preview = LIVE, apiRef = 
         return;
       }
       pending.current = null;
+      // its page starts loading now, the disk in and everything still: the Mac reads it before it dives
+      // (a page starting while a disk flies would stop the disk for a moment)
+      prepareLive(to);
       eraRef.current = to;
       setEra(to);
       router.prefetch(to.path);
@@ -362,7 +383,9 @@ export default function MacHome({ look = SHIPPED_LOOK, preview = LIVE, apiRef = 
       const p = pending.current;
       if (p === "*" || p === to.path) diveInto(to);
     },
-    eject: () => {
+    eject: (key) => {
+      // a page loaded for a trip that went elsewhere goes with its disk
+      if (live.current?.era?.path === pathOf(key) && !pending.current && mac.current?.phase === "idle") live.current.release();
       loaded.current = null;
       loadedIn.current = { key: null, at: 0 };
       if (lookRef.current.disk.between === "asks for a disk") mac.current?.setEmpty();
@@ -371,7 +394,11 @@ export default function MacHome({ look = SHIPPED_LOOK, preview = LIVE, apiRef = 
 
   // ---------- what the lab reaches ----------
   // with disks and none in, the dive waits for the next one
-  const dive = () => (lookRef.current.disk.show && !loaded.current ? (pending.current = "*") : diveInto(eraRef.current));
+  const dive = () => {
+    if (!lookRef.current.disk.show || loaded.current) return diveInto(eraRef.current);
+    // none in: it waits for the next one
+    pending.current = "*";
+  };
   const back = () => mac.current?.back();
   if (apiRef) {
     apiRef.current = {
