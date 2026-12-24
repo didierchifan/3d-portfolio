@@ -105,6 +105,9 @@ export const SCHEMA = {
     // …then it dissolves into the page, in the resolve's style
     reveal: { value: 600, min: 0, max: 2000, step: 50, label: "into the page (ms)" },
     back: { value: 1100, min: 0, max: 4000, step: 50, label: "back out (ms, 0 = cut)" },
+    // back on the homepage from an era's page: the camera starts inside the screen, on the page left,
+    // and pulls back out to the Mac at rest (back.js)
+    out: { value: 2200, min: 0, max: 6000, step: 50, label: "home: out of the screen (ms, 0 = none)" },
   },
 };
 

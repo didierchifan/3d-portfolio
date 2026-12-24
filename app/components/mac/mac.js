@@ -5,6 +5,7 @@
 // face the screen and pushes in until the raster exactly covers the viewport. At that instant the tube's
 // bulge, corners and glare are gone, and the page drawn at full resolution has taken over, laid out so
 // the screen's pixel n is the viewport's pixel n. Whatever comes next (the era page) can cut in.
+// Back from a page, it runs the other way: from the match, out of the screen (comeBack, back.js).
 import * as THREE from "three";
 import { DISK, FRAGMENT, MAC, MAX_DISKS, VERTEX } from "./shader";
 import { GLOW, RASTER, loadFonts, renderBits, renderGlow, renderSource, siteFonts, watchOver } from "./screen";
@@ -45,6 +46,7 @@ function bitsTexture(w, h, mip) {
  * @param look    a normalized look (look.js)
  * @param field   the field's look: { ink, background, pixelSize, shape }
  * @param on      { arrive(era), navigate(era, { live }) (live: the page itself is on the screen), back(era), frame(p, phase),
+ *                  home(era) (back from a page, out of the screen and at rest),
  *                  rail() → { items: [{ key, x, y, fade, endX, endFade }], target } (the disks' places
  *                  on the axis, client px: each era's dot; fade: the axis's own toward the sides; endX,
  *                  endFade: the same once the axis has brought the target under the needle; target: the
@@ -1063,7 +1065,7 @@ export function createMac({ canvas, look: initialLook, field, on = {} }) {
   }
 
   // ---------- the dive ----------
-  const dive = { phase: "idle", era: null, t0: 0 };
+  const dive = { phase: "idle", era: null, t0: 0, snap: null };
   const preview = { scrub: null, cruise: false, goToPage: false };
 
   function start(era) {
@@ -1108,6 +1110,28 @@ export function createMac({ canvas, look: initialLook, field, on = {} }) {
     on.back?.(dive.era);
   }
 
+  // ---------- back from a page: out of the screen ----------
+  // The dive the other way (back.js): the camera starts at the match, the era left on the screen, and
+  // holds there until pullOut(); then it pulls back out over `dive.out` ms. With the picture of the page
+  // left (`snap`), that picture rides the glass and gives way to the one-bit screen as the resolve would,
+  // the canvas showing the bits under it; without one, the screen resolves out of its own picture.
+  function comeBack(era) {
+    dive.era = era;
+    dive.phase = "home";
+    dive.t0 = null;
+    dive.snap = null;
+    // the disks stand where they do with the camera at rest: it pulls back out to them, as it dived from them
+    place(0);
+    updateDisks(0, true);
+    pushSource();
+  }
+  function pullOut(snap) {
+    if (dive.phase !== "home") return;
+    dive.snap = snap;
+    dive.t0 = performance.now();
+    pushSource();
+  }
+
   // ---------- the frame ----------
   let raf = 0;
   let last = performance.now();
@@ -1118,7 +1142,10 @@ export function createMac({ canvas, look: initialLook, field, on = {} }) {
   let liveOn = false;
   function frame(now) {
     raf = requestAnimationFrame(frame);
-    const dt = Math.min(0.1, (now - last) / 1000);
+    tick(now);
+  }
+  function tick(now) {
+    const dt = Math.min(0.1, Math.max(0, now - last) / 1000);
     last = now;
     const d = look.dive;
 
@@ -1164,6 +1191,14 @@ export function createMac({ canvas, look: initialLook, field, on = {} }) {
       p = (dive.from ?? 1) * (1 - clamp01((now - dive.t0) / Math.max(d.back, 1)));
       if (p <= 0) end();
     }
+    let home = false; // back from a page, and out: once this frame is drawn
+    if (dive.phase === "home") {
+      p = dive.t0 == null ? 1 : 1 - clamp01((now - dive.t0) / Math.max(d.out, 1));
+      if (p <= 0) {
+        dive.phase = "idle";
+        home = true;
+      }
+    }
     if (preview.scrub != null) p = preview.scrub;
     lastP = p;
 
@@ -1182,7 +1217,9 @@ export function createMac({ canvas, look: initialLook, field, on = {} }) {
     u.uShift.value.set(0, cam.shift);
     // the glass is flat by the time it resolves, so the page can show through it as it is (live.js)
     u.uFlat.value = smoothstep(d.flatten, Math.max(d.resolveFrom, d.flatten + 0.01), p);
-    u.uResolve.value = clamp01((p - d.resolveFrom) / (1 - d.resolveFrom));
+    const resolved = clamp01((p - d.resolveFrom) / (1 - d.resolveFrom));
+    // back from a page with its picture over the screen: the bits under it, the picture is the resolve
+    u.uResolve.value = dive.snap ? 0 : resolved;
     // the page itself or its screenshot: chosen as the resolve begins, the page if it has drawn by then
     if (p <= d.resolveFrom || dive.phase === "idle") {
       liveChosen = false;
@@ -1192,14 +1229,24 @@ export function createMac({ canvas, look: initialLook, field, on = {} }) {
       liveOn = !!live?.ready(dive.era);
     }
     u.uLive.value = liveOn ? 1 : 0;
-    live?.show(windowQuad());
+    const quad = windowQuad();
+    live?.show(quad);
     const win = glassWindow();
     u.uWindow.value.set(win.x, win.y, win.w, win.h);
     u.uSweep.value = sweepAt === -Infinity ? 1 : clamp01((now - sweepAt) / look.screen.sweep);
+    if (dive.snap) {
+      if (dive.phase === "home" && resolved > 0) dive.snap.show(quad, resolved, { style: d.resolve, win });
+      else {
+        // all given way: the screen is the Mac's own again
+        dive.snap.end();
+        dive.snap = null;
+      }
+    }
 
     if (!hidden) renderer.render(scene, camera);
     on.frame?.(p, dive.phase);
     if (goNow) on.navigate?.(dive.era, { live: liveOn });
+    if (home) on.home?.(dive.era);
   }
   raf = requestAnimationFrame(frame);
 
@@ -1239,6 +1286,14 @@ export function createMac({ canvas, look: initialLook, field, on = {} }) {
     },
     dive: start,
     back,
+    /** Back from an era's page: the camera at the match, `era` on the screen, holding till pullOut. */
+    comeBack,
+    /** …and out of the screen: `snap`, the picture of the page left ({ show(quad, r, view), end() }, back.js), or null. */
+    pullOut,
+    /** Draws a frame now, outside the animation frames (a view transition holds them while the page is swapped). */
+    paint() {
+      tick(performance.now());
+    },
     get phase() {
       return dive.phase;
     },
@@ -1248,6 +1303,7 @@ export function createMac({ canvas, look: initialLook, field, on = {} }) {
     },
     destroy() {
       cancelAnimationFrame(raf);
+      dive.snap?.end();
       clearTimeout(pageTimer);
       clearTimeout(resizeTimer);
       clearInterval(blinkTimer);

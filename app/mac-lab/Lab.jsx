@@ -30,6 +30,7 @@ function schema(look, actions) {
     Preview: folder({
       "dive in (enter)": button(() => actions.current.dive()),
       "back out (esc)": button(() => actions.current.back()),
+      "home: out of the screen": button(() => actions.current.home()),
       "new look (n)": button(() => actions.current.vary()),
       "previous look (⌫)": button(() => actions.current.undo()),
       "save (s)": button(() => actions.current.save()),
@@ -66,6 +67,7 @@ export default function Lab({ initialLook, initialSaved, canSave }) {
   actions.current = {
     dive: () => api.current?.dive(),
     back: () => api.current?.back(),
+    home: () => api.current?.home(),
     relock: () => api.current?.relock(),
     vary: () => {
       history.current.push(lookRef.current);
@@ -136,6 +138,7 @@ export default function Lab({ initialLook, initialSaved, canSave }) {
       seed: (s) => setSeed(s),
       dive: () => actions.current.dive(),
       back: () => actions.current.back(),
+      home: () => actions.current.home(),
       relock: () => actions.current.relock(),
       state: () => api.current?.state(),
     };

@@ -8,7 +8,7 @@
 // tuned at /controls in development); the Mac and its disks are look.json, tuned at /mac-lab, which
 // mounts this with its panel (`look` live, `preview`, and its own chrome as children).
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 
@@ -28,6 +28,7 @@ import "@/app/components/home/home.css";
 import { createMac } from "./mac";
 import { arrive } from "./arrive";
 import { createLive } from "./live";
+import { homecoming } from "./back";
 import { normalizeLook } from "./look";
 import LOOK from "./look.json";
 import { isNarrow, loadShot } from "./shots";
@@ -40,8 +41,10 @@ const Unlock = dynamic(() => import("@/app/components/home/Unlock"), { ssr: fals
 export const SHIPPED_LOOK = normalizeLook(LOOK);
 /** The dive goes on to the era's page. */
 const LIVE = { scrub: null, cruise: false, goToPage: true };
-/** The year the axis opens on. */
+/** The year the axis opens on (back from an era's page, that era's). */
 const START_YEAR = 2022;
+/** Back from an era's page, how long its picture on the Mac's screen may take to load before the Mac comes out. */
+const SHOT_WAIT = 1200;
 /** An era instance on the axis ("/punctoranj@1" when it loops) → its station's path. */
 const pathOf = (key) => key?.split("@")[0] ?? null;
 const smoothstep = (a, b, x) => {
@@ -76,6 +79,10 @@ export default function MacHome({ look = SHIPPED_LOOK, preview = LIVE, apiRef = 
   lookRef.current = look;
 
   const home = useMemo(homepage, []);
+  // Back from an era's page: the homepage opens on that era, its disk in the Mac, and comes out of the
+  // Mac's screen (back.js), unless motion is reduced.
+  const [ret] = useState(homecoming);
+  const [pullsOut] = useState(() => !!ret && look.dive.out > 0 && !window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   const root = useRef(null);
   const fieldCanvas = useRef(null);
   const macCanvas = useRef(null);
@@ -86,10 +93,10 @@ export default function MacHome({ look = SHIPPED_LOOK, preview = LIVE, apiRef = 
   const live = useRef(null); // the era's page itself, loaded once a trip is asked for (live.js)
   const travel = useRef(null);
   travel.current ??= createTravel();
-  const progress = useRef(0);
-  const [moving, setMoving] = useState(false);
-  const movingRef = useRef(false);
-  const [era, setEra] = useState(() => STATIONS.find((s) => s.year === START_YEAR) ?? STATIONS[0]);
+  const progress = useRef(pullsOut ? 1 : 0); // the dive's, 0 at rest (back from a page, it starts inside)
+  const [moving, setMoving] = useState(pullsOut);
+  const movingRef = useRef(pullsOut);
+  const [era, setEra] = useState(() => ret?.from ?? STATIONS.find((s) => s.year === START_YEAR) ?? STATIONS[0]);
   const eraRef = useRef(era);
   eraRef.current = era;
   const loaded = useRef(null); // the path of the era whose disk is in the Mac
@@ -99,7 +106,13 @@ export default function MacHome({ look = SHIPPED_LOOK, preview = LIVE, apiRef = 
   const diskEvents = useRef({});
 
   // ---------- the lock screen (phones) ----------
-  const { lock, gated, round, unlock, relock } = useLock(nameRef, () => home.knobs);
+  const { lock, gated, round, unlock, relock } = useLock(nameRef, () => home.knobs, { open: !!ret });
+
+  // back from a page, the axis waits out of sight from the first paint, as it is at the end of a dive
+  // (at its own scale: the Mac lays the disks out from its dots before the field's frames take it over)
+  useLayoutEffect(() => {
+    if (pullsOut) axis.current?.setCamera(1, 0);
+  }, [pullsOut]);
 
   // ---------- the field (the dithered homepage's own) ----------
   const onFrame = useCallback((t, light) => {
@@ -138,6 +151,14 @@ export default function MacHome({ look = SHIPPED_LOOK, preview = LIVE, apiRef = 
   }, [home, gated]);
 
   // ---------- the Mac ----------
+  /** Put an era on the screen (its screenshot loaded first, for the "page" contents). */
+  const show = useCallback(async (to) => {
+    const shot = await loadShot(to.path, isNarrow());
+    if (eraRef.current.path !== to.path) return false;
+    mac.current?.setContent({ era: to, shot });
+    return true;
+  }, []);
+
   useEffect(() => {
     const m = createMac({
       canvas: macCanvas.current,
@@ -174,6 +195,8 @@ export default function MacHome({ look = SHIPPED_LOOK, preview = LIVE, apiRef = 
         },
         // backed out of the dive: the page it loaded goes
         back: () => live.current?.release(),
+        // back from a page and out of the screen: the way back is over
+        home: () => ret?.end(),
         rail: () => diskEvents.current.rail(),
         load: (key) => diskEvents.current.load(key),
         eject: (key) => diskEvents.current.eject(key),
@@ -183,13 +206,34 @@ export default function MacHome({ look = SHIPPED_LOOK, preview = LIVE, apiRef = 
     const l = createLive();
     live.current = l;
     m.setLive(l);
+
+    // Back from an era's page: the camera at the match, under the picture of the page left (the browser
+    // holds it, and every animation frame, while the route changes). The era's own picture first, the
+    // bits the page gives way to; then the Mac's first frame, drawn now, and out of the screen.
+    let alive = true;
+    let begun = false;
+    if (ret && !ret.done) {
+      if (pullsOut) {
+        m.comeBack(ret.from);
+        (async () => {
+          await Promise.race([show(ret.from), new Promise((r) => setTimeout(r, SHOT_WAIT))]);
+          if (!alive) return;
+          begun = true;
+          const snap = await ret.begin(() => m.paint());
+          if (alive) m.pullOut(snap ? ret : null);
+        })();
+      } else ret.end();
+    }
     return () => {
+      alive = false;
+      if (begun) ret.end();
       m.destroy();
       mac.current = null;
       l.destroy();
       live.current = null;
     };
-  }, [home, router]);
+  }, [home, router, ret, pullsOut, show]);
+
 
   useEffect(() => {
     mac.current?.setLook(lookRef.current);
@@ -205,13 +249,6 @@ export default function MacHome({ look = SHIPPED_LOOK, preview = LIVE, apiRef = 
     mac.current?.preview({ scrub, cruise, goToPage });
   }, [scrub, cruise, goToPage]);
 
-  /** Put an era on the screen (its screenshot loaded first, for the "page" contents). */
-  const show = useCallback(async (to) => {
-    const shot = await loadShot(to.path, isNarrow());
-    if (eraRef.current.path !== to.path) return false;
-    mac.current?.setContent({ era: to, shot });
-    return true;
-  }, []);
   useEffect(() => {
     show(era);
   }, [era, show]);
@@ -400,10 +437,19 @@ export default function MacHome({ look = SHIPPED_LOOK, preview = LIVE, apiRef = 
     pending.current = "*";
   };
   const back = () => mac.current?.back();
+  // the way home, replayed from its own picture of the page (a real one, from an era's page, holds the
+  // picture of the page left)
+  const comeHome = () => {
+    const m = mac.current;
+    if (m?.phase !== "idle") return;
+    m.comeBack(eraRef.current);
+    m.pullOut(null);
+  };
   if (apiRef) {
     apiRef.current = {
       dive,
       back,
+      home: comeHome,
       relock,
       // for scripts: what is on the screen, which disk is in, the dive's phase
       state: () => ({ era: eraRef.current?.year, loaded: loaded.current, loadedKey: loadedIn.current.key, target: axis.current?.getTarget?.() ?? null, phase: mac.current?.phase ?? null, lock }),
@@ -453,7 +499,7 @@ export default function MacHome({ look = SHIPPED_LOOK, preview = LIVE, apiRef = 
       <canvas ref={fieldCanvas} className="hd-canvas" aria-hidden="true" />
       <canvas ref={macCanvas} className="mac-home__canvas" aria-hidden="true" />
       <Name ref={nameRef} hidden={moving} knobs={home.knobs.dot} />
-      <Axis ref={axis} knobs={home.axis} start={START_YEAR} disabled={moving || gated} onTravel={onTravel} />
+      <Axis ref={axis} knobs={home.axis} start={ret?.from.year ?? START_YEAR} disabled={moving || gated} onTravel={onTravel} />
       {/* `dark`: the slide's dark look (tailwind's darkMode is "selector"), whatever the phone's theme */}
       {lock && (
         <div ref={gate} className="hd-unlock dark">

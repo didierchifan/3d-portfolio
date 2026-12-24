@@ -23,13 +23,17 @@ const moversOf = (name) => [...(name?.querySelectorAll(".hd-name__mover") ?? [])
 /**
  * @param name      a ref to the Name's element
  * @param getKnobs  () => the field's knobs: reads .opening (the rise's timing), writes .wave (the ripple)
+ * @param open      opens unlocked (back from an era's page, the homepage comes out of the Mac's screen)
  * @returns { lock: "locked" | "opening" | "open" | null, gated (the axis waits), round (a key for a fresh
  *            slide), unlock(point) (slid; the ripple sets off from `point`, client px), relock() }
  */
-export function useLock(name, getKnobs) {
+export function useLock(name, getKnobs, { open = false } = {}) {
   const knobsOf = useRef(getKnobs);
   knobsOf.current = getKnobs;
-  const [lock, setLock] = useState(() => (lockedAtStart() ? "locked" : null));
+  const [lock, setLock] = useState(() => {
+    if (open) unlocked = true;
+    return lockedAtStart() ? "locked" : null;
+  });
   const openingMs = useRef(STILL_MS);
 
   const unlock = useCallback(

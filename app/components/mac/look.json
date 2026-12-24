@@ -82,6 +82,7 @@
     "entrance": "at rest",
     "lead": 300,
     "reveal": 600,
-    "back": 1100
+    "back": 1100,
+    "out": 2200
   }
 }
