@@ -25,8 +25,18 @@
    (--mac-disk: its height, a share of the viewport's; --mac-gap: on screen): the year, then the title
    (and under those, the needle's explanation, when the axis shows it). Inside the axis a px is
    --hd-size px on screen. */
+/* The dot gives way to the disk, and becomes its tap target: invisible, the disk's size (and a little
+   more), so a tap on a disk travels to its era as a tap on its year or title does (Axis reads the
+   [data-era] the press lands in). */
 .mac-home[data-disks] .hd-era__dot {
-  visibility: hidden;
+  --mac-hit: calc((var(--mac-disk) * 100dvh + 16px) / var(--hd-size, 1));
+  left: calc(var(--mac-hit) / -2);
+  top: calc(50% - var(--mac-hit) / 2);
+  width: var(--mac-hit);
+  height: var(--mac-hit);
+  border-radius: 0;
+  background: none;
+  cursor: pointer;
 }
 
 .mac-home[data-disks] .hd-axis {

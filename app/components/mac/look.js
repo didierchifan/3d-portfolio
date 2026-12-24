@@ -89,7 +89,13 @@ export const SCHEMA = {
     flatten: { value: 0.6, min: 0, max: 0.98, step: 0.01, label: "glass flattens from" },
     resolveFrom: { value: 0.8, min: 0.3, max: 0.98, step: 0.01, label: "resolves from" },
     resolve: { value: "bayer", options: ["bayer", "sweep", "fade"], label: "resolve style" },
+    // going on to the page, the hold is the least the last frame stays: it stays until the page has drawn
     hold: { value: 700, min: 0, max: 4000, step: 50, label: "hold inside (ms)" },
+    // …the page shows under it: at rest, as the screen showed it, or playing its entrance (from blank)…
+    entrance: { value: "at rest", options: ["at rest", "enters"], label: "the page arrives" },
+    lead: { value: 300, min: 0, max: 2500, step: 50, label: "page is under it for (ms)" },
+    // …then it dissolves into the page, in the resolve's style
+    reveal: { value: 600, min: 0, max: 2000, step: 50, label: "into the page (ms)" },
     back: { value: 1100, min: 0, max: 4000, step: 50, label: "back out (ms, 0 = cut)" },
   },
 };

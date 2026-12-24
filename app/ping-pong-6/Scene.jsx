@@ -535,7 +535,8 @@ function World({ mode, variant, view, paused, sound, reduced, stage, progress, h
       return;
     }
     let tl = null;
-    const cancel = whenArrived(() => {
+    // `seen`: the visitor has just seen it assembled (the homepage's Mac dived into it): it's at rest
+    const cancel = whenArrived(({ seen }) => {
       tl = gsap.timeline({
         onComplete: () => {
           if (props.current.variant !== state.current.shown) flipTo(props.current.variant);
@@ -548,6 +549,7 @@ function World({ mode, variant, view, paused, sound, reduced, stage, progress, h
       });
       tl.to(nets.current.position, { y: 0, duration: 0.6, ease: "power3.out" }, 0.72);
       tl.call(() => (state.current.paddlesOn = true), null, 0.95);
+      if (seen) tl.progress(1);
     });
     return () => {
       cancel();

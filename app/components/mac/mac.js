@@ -1042,19 +1042,26 @@ export function createMac({ canvas, look: initialLook, field, on = {} }) {
     const d = look.dive;
 
     let p = 0;
+    let goNow = false; // on to the page, once this frame is drawn
     if (dive.phase === "in") {
       p = clamp01((now - dive.t0) / d.ms);
       if (p >= 1) {
         dive.phase = "arrived";
         dive.t0 = now;
         on.arrive?.(dive.era);
+        // going on to the page, it goes from the frame the dive lands on: the page holds that frame
+        // while it loads (MacHome's arrive.js), so the hold is spent loading it
+        if (preview.goToPage && !preview.cruise) {
+          dive.phase = "gone";
+          goNow = true;
+        }
       }
     } else if (dive.phase === "arrived") {
       p = 1;
       if (!preview.cruise && now - dive.t0 >= d.hold) {
         if (preview.goToPage) {
           dive.phase = "gone";
-          on.navigate?.(dive.era);
+          goNow = true;
         } else if (d.back <= 0) end();
         else {
           dive.phase = "out";
@@ -1091,6 +1098,7 @@ export function createMac({ canvas, look: initialLook, field, on = {} }) {
 
     if (!hidden) renderer.render(scene, camera);
     on.frame?.(p, dive.phase);
+    if (goNow) on.navigate?.(dive.era);
   }
   raf = requestAnimationFrame(frame);
 
@@ -1119,6 +1127,11 @@ export function createMac({ canvas, look: initialLook, field, on = {} }) {
     },
     hitCase,
     hitScreen,
+    /** Draws what the canvas shows into a 2D context, w × h: the dive's last frame, for the page to take over. */
+    snapshot(g, w, h) {
+      renderer.render(scene, camera); // the drawing buffer is only readable in the task that drew it
+      g.drawImage(canvas, 0, 0, w, h);
+    },
     dive: start,
     back,
     get phase() {

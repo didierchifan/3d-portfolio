@@ -15,14 +15,18 @@ export const TRAVELLING_ATTR = "data-travelling";
 /** Upper bound on waiting for a trip's intro; past it, the entrance plays anyway. */
 const ARRIVE_WAIT = 8000;
 
-/** Calls `play` once the page is on screen: on the next frame, or when the trip carrying it reveals it. */
+/**
+ * Calls `play` once the page is on screen: on the next frame, or when the trip carrying it reveals it.
+ * `play({ seen })`: `seen` when the visitor has just seen the page whole (the homepage's Mac dives into
+ * a picture of it, app/components/mac/arrive.js), so it shows at rest rather than entering from blank.
+ */
 export function whenArrived(play) {
   if (typeof window === "undefined") return () => {};
   let timer;
   let frame;
-  const go = () => {
+  const go = (e) => {
     cancel();
-    play();
+    play({ seen: !!e?.detail?.seen });
   };
   const cancel = () => {
     window.removeEventListener(ARRIVE_EVENT, go);

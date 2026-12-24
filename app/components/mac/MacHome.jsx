@@ -26,6 +26,7 @@ import HOME from "@/app/components/home/config.json";
 import "@/app/components/home/home.css";
 
 import { createMac } from "./mac";
+import { arrive } from "./arrive";
 import { normalizeLook } from "./look";
 import LOOK from "./look.json";
 import { isNarrow, loadShot } from "./shots";
@@ -149,7 +150,22 @@ export default function MacHome({ look = SHIPPED_LOOK, preview = LIVE, apiRef = 
             setMoving(busy);
           }
         },
-        navigate: (to) => router.push(to.path),
+        // the dive's last frame holds over the route change, then dissolves into the page (arrive.js)
+        navigate: (to) => {
+          const d = lookRef.current.dive;
+          arrive({
+            era: to,
+            go: () => router.push(to.path),
+            draw: (g, w, h) => mac.current?.snapshot(g, w, h),
+            background: home.look.background,
+            hold: d.hold,
+            seen: d.entrance === "at rest",
+            lead: d.lead,
+            reveal: d.reveal,
+            style: d.resolve,
+            cell: home.look.pixelSize,
+          });
+        },
         rail: () => diskEvents.current.rail(),
         load: (key) => diskEvents.current.load(key),
         eject: (key) => diskEvents.current.eject(key),

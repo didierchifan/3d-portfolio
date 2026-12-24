@@ -77,6 +77,9 @@
     "resolveFrom": 0.8,
     "resolve": "bayer",
     "hold": 700,
+    "entrance": "at rest",
+    "lead": 300,
+    "reveal": 600,
     "back": 1100
   }
 }
