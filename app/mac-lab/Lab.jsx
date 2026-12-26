@@ -10,7 +10,7 @@ import MacHome from "@/app/components/mac/MacHome";
 import { FLAT, GROUPS, freshSeed, normalizeLook, randomLook, toLook, toValues } from "@/app/components/mac/look";
 import "./lab.css";
 
-const TITLES = { stage: "Stage", body: "Body", screen: "Screen", disk: "Disks", dive: "Dive" };
+const TITLES = { stage: "Stage", body: "Body", screen: "Screen", disk: "Disks", dive: "Dive", busy: "Not live yet" };
 /** Saved looks on the live site, where the lab can't write files: this browser's. */
 const LOCAL = "mac-lab-saved";
 const keyOf = (look) => JSON.stringify(normalizeLook(look));

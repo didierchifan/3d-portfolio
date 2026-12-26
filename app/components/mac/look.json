@@ -70,7 +70,7 @@
     "between": "keeps the last"
   },
   "dive": {
-    "ms": 2600,
+    "ms": 2000,
     "turn": 0.55,
     "ease": 2.6,
     "flatten": 0.6,
@@ -78,11 +78,22 @@
     "resolve": "bayer",
     "page": "live",
     "wait": 1500,
-    "hold": 700,
+    "hold": 0,
     "entrance": "at rest",
-    "lead": 300,
-    "reveal": 600,
+    "lead": 0,
+    "pictures": 300,
+    "reveal": 300,
     "back": 1100,
     "out": 2200
+  },
+  "busy": {
+    "signal": "watch",
+    "watch": "still",
+    "early": "held and delivered",
+    "from": 0.8,
+    "delay": 100,
+    "size": 2,
+    "tick": 250,
+    "dim": 0.3
   }
 }

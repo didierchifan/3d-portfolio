@@ -83,7 +83,7 @@ export const SCHEMA = {
     between: { value: "keeps the last", options: ["asks for a disk", "keeps the last"], label: "between disks, the screen" },
   },
   dive: {
-    ms: { value: 2600, min: 800, max: 8000, step: 50, label: "dive (ms)" },
+    ms: { value: 2000, min: 800, max: 8000, step: 50, label: "dive (ms)" },
     turn: { value: 0.55, min: 0.1, max: 1, step: 0.01, label: "faces the screen by" },
     ease: { value: 2.6, min: 1, max: 6, step: 0.1, label: "push ease (power)" },
     flatten: { value: 0.6, min: 0, max: 0.98, step: 0.01, label: "glass flattens from" },
@@ -98,16 +98,34 @@ export const SCHEMA = {
     // the page loads during the dive (and may stop it for a moment)
     wait: { value: 1500, min: 0, max: 4000, step: 50, label: "reads the disk for, at most (ms)" },
     // going on to the page, the hold is the least the last frame stays: it stays until the page has drawn
-    hold: { value: 700, min: 0, max: 4000, step: 50, label: "hold inside (ms)" },
+    // (at rest, the page takes presses through it from then: busy.js, arrive.js)
+    hold: { value: 0, min: 0, max: 4000, step: 50, label: "hold inside (ms)" },
     // …the page shows under it: at rest, as the screen showed it, or playing its entrance (from blank)…
     entrance: { value: "at rest", options: ["at rest", "enters"], label: "the page arrives" },
-    lead: { value: 300, min: 0, max: 2500, step: 50, label: "page is under it for (ms)" },
+    lead: { value: 0, min: 0, max: 2500, step: 50, label: "page is under it for (ms)" },
+    // …at rest, its pictures on screen decode under it (a moment at most)…
+    pictures: { value: 300, min: 0, max: 1500, step: 50, label: "waits for the page's pictures, at most (ms)" },
     // …then it dissolves into the page, in the resolve's style
-    reveal: { value: 600, min: 0, max: 2000, step: 50, label: "into the page (ms)" },
+    reveal: { value: 300, min: 0, max: 2000, step: 50, label: "into the page (ms)" },
     back: { value: 1100, min: 0, max: 4000, step: 50, label: "back out (ms, 0 = cut)" },
     // back on the homepage from an era's page: the camera starts inside the screen, on the page left,
     // and pulls back out to the Mac at rest (back.js)
     out: { value: 2200, min: 0, max: 6000, step: 50, label: "home: out of the screen (ms, 0 = none)" },
+  },
+  // Not live yet (busy.js): late in the dive the screen is the page, but a picture of it until the page has
+  // drawn. Meanwhile the pointer is the 1984 Mac's watch (a tap on a phone shows it where it lands), and a
+  // click is held and handed to the page at the same spot once it's live. Nothing else changes, unless
+  // the picture is dimmed as System 1 dimmed what couldn't be used.
+  busy: {
+    signal: { value: "watch", options: ["watch", "watch + dim", "off"], label: "says so with" },
+    watch: { value: "still", options: ["still", "ticking"], label: "the watch (1984: still)" },
+    early: { value: "held and delivered", options: ["held and delivered", "dropped"], label: "a click meanwhile is" },
+    // from here a tap on the screen no longer backs out of the dive: it's for the page
+    from: { value: 0.8, min: 0.5, max: 1, step: 0.01, label: "from (dive progress; a tap before backs out)" },
+    delay: { value: 100, min: 0, max: 600, step: 10, label: "shows after (ms)" },
+    size: { value: 2, min: 1, max: 2, step: 1, label: "watch: px a bit (16 or 32 px)" },
+    tick: { value: 250, min: 80, max: 1000, step: 10, label: "ticking: a step every (ms)" },
+    dim: { value: 0.3, min: 0.05, max: 1, step: 0.05, label: "dim: grey dots' ink" },
   },
 };
 

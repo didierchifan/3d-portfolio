@@ -5,16 +5,17 @@
 // (time-travel/TimeTravel.jsx). The page mounts under it holding its entrance (time-travel/ready.js);
 // once it has drawn, by its station's `ready` rule, the frame dissolves into it and the page enters.
 // When the page itself was on the screen (live.js), its frame is the cover: the same page, at 1:1.
+// Until the page has drawn, presses are held (busy.js: the watch says so); once it has, a page at rest is
+// what the frame shows, so presses go through the frame to it, the one held meanwhile first.
 
 import { ARRIVE_EVENT, READY_EVENT, TRAVELLING_ATTR, announceSettled } from "@/app/components/time-travel/ready";
 import { cleanPath } from "@/app/components/time-travel/stations";
+import { releasePresses } from "./busy";
 
 /** Never longer under the frame than this: a slow page doesn't strand the visitor behind it. */
 const MAX_WAIT = 6000;
 /** How long the page's priority image may take to exist before decoding it. */
 const IMAGE_WAIT = 3000;
-/** How long a page at rest may take to decode its pictures under the frame (/teaching's own bound). */
-const PICTURES_WAIT = 1500;
 /** The field's ordered dither (8×8 Bayer): the order the frame's cells give way in. */
 const BAYER = [
   0, 32, 8, 40, 2, 34, 10, 42, 48, 16, 56, 24, 50, 18, 58, 26, 12, 44, 4, 36, 14, 46, 6, 38, 60, 28, 52, 20, 62, 30, 54, 22, 3, 35, 11, 43, 1,
@@ -42,13 +43,14 @@ async function drawn(era, signalled) {
   await frames(2);
 }
 
-/** The page's pictures on screen have decoded, or PICTURES_WAIT has passed. */
-async function pictures() {
+/** The page's pictures on screen have decoded, or `wait` ms have passed. */
+async function pictures(wait) {
+  if (wait <= 0) return;
   const shown = [...document.querySelectorAll(".tt-page img")].filter((img) => {
     const r = img.getBoundingClientRect();
     return r.bottom > 0 && r.top < window.innerHeight && r.right > 0 && r.left < window.innerWidth;
   });
-  await Promise.race([Promise.all(shown.map((img) => img.decode().catch(() => {}))), delay(PICTURES_WAIT)]);
+  await Promise.race([Promise.all(shown.map((img) => img.decode().catch(() => {}))), delay(wait)]);
 }
 
 let busy = false;
@@ -62,11 +64,12 @@ let busy = false;
  * @param hold        the least time the frame stays (ms)
  * @param seen        a page with an entrance shows at rest (whenArrived's `seen`), as the screen showed it
  * @param lead        how long the page is under the frame, once drawn, before the frame gives way (ms)
+ * @param pictureWait at rest, how long the frame may wait for the page's pictures on screen to decode (ms)
  * @param reveal      the dissolve into the page (ms)
  * @param style       the dive's resolve style: "bayer" gives way cell by cell, "sweep" top down, "fade"
  * @param cell        a dither cell, CSS px (the field's)
  */
-export function arrive({ era, go, draw, frame = null, background = "#181818", hold = 700, seen = true, lead = 300, reveal = 600, style = "bayer", cell = 4 }) {
+export function arrive({ era, go, draw, frame = null, background = "#181818", hold = 0, seen = true, lead = 0, pictureWait = 300, reveal = 300, style = "bayer", cell = 4 }) {
   if (busy) return;
   busy = true;
   const t0 = performance.now();
@@ -110,9 +113,13 @@ export function arrive({ era, go, draw, frame = null, background = "#181818", ho
       : null;
   // Back pressed meanwhile: no page to wait for
   let back = () => {};
+  let wentBack = false;
   const backed = new Promise((resolve) => {
-    back = resolve;
-    window.addEventListener("popstate", resolve, { once: true });
+    back = () => {
+      wentBack = true;
+      resolve();
+    };
+    window.addEventListener("popstate", back, { once: true });
   });
 
   go();
@@ -124,15 +131,24 @@ export function arrive({ era, go, draw, frame = null, background = "#181818", ho
     // `seen` (the screen has just shown it whole), else its entrance, which starts from blank…
     document.documentElement.removeAttribute(TRAVELLING_ATTR);
     window.dispatchEvent(new CustomEvent(ARRIVE_EVENT, { detail: { seen } }));
+    if (seen && !wentBack) {
+      // …at rest, once it has drawn that (a frame for its own at-rest state, another to lay it out), it is
+      // what the frame shows, at 1:1: the frame is a picture over it now, presses go through it to the page,
+      // and the click held meanwhile goes first
+      await frames(2);
+      shield?.remove();
+      cover.style.pointerEvents = "none";
+      releasePresses(true);
+    } else releasePresses(false);
     // At rest a page of pictures shows them all: it waits for the ones on screen to decode (as /teaching
-    // does), so the frame does too…
-    if (seen) await pictures();
+    // does), so the frame does too, a moment at most…
+    if (seen) await pictures(pictureWait);
     // …and gives way once the page has shown itself, and not before the hold is out.
     await delay(Math.max(lead, hold - (performance.now() - t0)));
     const ms = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : reveal;
     if (g) dissolve(cover, g, ms, style, Math.max(1, Math.round(cell * dpr)));
     else {
-      shield.remove();
+      shield?.remove();
       dissolveElement(cover, ms, style, Math.max(1, Math.round(cell)));
     }
     busy = false;

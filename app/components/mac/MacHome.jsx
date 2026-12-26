@@ -27,6 +27,7 @@ import "@/app/components/home/home.css";
 
 import { createMac } from "./mac";
 import { arrive } from "./arrive";
+import { holdPresses, holdingPresses, releasePresses } from "./busy";
 import { createLive } from "./live";
 import { homecoming } from "./back";
 import { normalizeLook } from "./look";
@@ -77,6 +78,9 @@ export default function MacHome({ look = SHIPPED_LOOK, preview = LIVE, apiRef = 
   const lookKey = JSON.stringify(look);
   const lookRef = useRef(look);
   lookRef.current = look;
+  const previewRef = useRef(preview);
+  previewRef.current = preview;
+  const navigated = useRef(false); // on to a page: arrive.js has the presses held meanwhile (busy.js)
 
   const home = useMemo(homepage, []);
   // Back from an era's page: the homepage opens on that era, its disk in the Mac, and comes out of the
@@ -172,6 +176,14 @@ export default function MacHome({ look = SHIPPED_LOOK, preview = LIVE, apiRef = 
             movingRef.current = busy;
             setMoving(busy);
           }
+          // late in a dive on to the page the screen is the page, but a picture of it until it's live: the
+          // watch, and presses held for the page (busy.js). Gone on to it, arrive.js lets them go; short of
+          // that, or backing out, a tap is the dive's again
+          if (ph === "gone") return;
+          const pv = previewRef.current;
+          const late = pv.goToPage && !pv.cruise && pv.scrub == null && ((ph === "in" && p >= lookRef.current.busy.from) || ph === "arrived");
+          if (late) holdPresses({ ...lookRef.current.busy, cell: home.look.pixelSize });
+          else releasePresses(false);
         },
         // the page on the screen (itself, or the dive's last frame) holds over the route change, then
         // dissolves into the page (arrive.js)
@@ -179,6 +191,8 @@ export default function MacHome({ look = SHIPPED_LOOK, preview = LIVE, apiRef = 
           const d = lookRef.current.dive;
           const frame = shown ? live.current?.take() : null;
           if (!frame) live.current?.release();
+          navigated.current = true;
+          holdPresses({ ...lookRef.current.busy, cell: home.look.pixelSize }); // held already, unless the dive got here at once
           arrive({
             era: to,
             go: () => router.push(to.path),
@@ -188,6 +202,7 @@ export default function MacHome({ look = SHIPPED_LOOK, preview = LIVE, apiRef = 
             hold: d.hold,
             seen: d.entrance === "at rest",
             lead: d.lead,
+            pictureWait: d.pictures,
             reveal: d.reveal,
             style: d.resolve,
             cell: home.look.pixelSize,
@@ -465,6 +480,14 @@ export default function MacHome({ look = SHIPPED_LOOK, preview = LIVE, apiRef = 
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  // gone without going on to a page (the menu, say): nothing is held for one
+  useEffect(
+    () => () => {
+      if (!navigated.current) releasePresses(false);
+    },
+    [],
+  );
+
   // A tap (a press that doesn't move; a drag slides the axis): on the screen it dives, during a dive it
   // backs out. The axis and the lab's controls keep their own, except where the Mac stands in front of
   // the axis: a press there is the Mac's.
@@ -481,7 +504,10 @@ export default function MacHome({ look = SHIPPED_LOOK, preview = LIVE, apiRef = 
     if (!p || p.chrome || Math.hypot(e.clientX - p.x, e.clientY - p.y) > 5 || e.button !== 0) return;
     const m = mac.current;
     if (!m) return;
-    if (m.phase !== "idle") m.back();
+    // late in the dive, a tap is for the page (held: busy.js), not a way back (Esc and Back still are)
+    if (m.phase !== "idle") {
+      if (!holdingPresses()) m.back();
+    }
     else if (m.hitScreen(e.clientX, e.clientY)) dive();
   };
 

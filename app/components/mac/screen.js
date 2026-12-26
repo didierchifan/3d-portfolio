@@ -208,8 +208,9 @@ export function atkinson(lum, w, h) {
 }
 
 // The watch: the Mac at work (reading a disk). Our drawing, 16 × 16: X ink, o its white edge, the
-// rest left as it is. Its hands say three o'clock.
-const WATCH = [
+// rest left as it is. Its hands say three o'clock. (Off the screen too: the pointer while the page isn't
+// live yet, busy.js.)
+export const WATCH = [
   "    oXXXXXXo    ",
   "    oXooooXo    ",
   "   ooXXXXXXoo   ",
