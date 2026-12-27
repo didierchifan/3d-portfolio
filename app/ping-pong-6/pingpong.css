@@ -270,24 +270,6 @@
   transition: fill 400ms ease;
 }
 
-/* How far the tour is through this way to play. The scene drives it. */
-.pp-mode__progress {
-  position: absolute;
-  left: 8px;
-  right: 8px;
-  bottom: -6px;
-  height: 2px;
-  border-radius: 1px;
-  background: var(--pp-accent);
-  transform: scaleX(0);
-  transform-origin: left;
-  visibility: hidden;
-}
-
-.pp-mode__progress[data-on] {
-  visibility: visible;
-}
-
 .pp-tools,
 .pp-buttons {
   display: flex;

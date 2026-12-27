@@ -20,9 +20,6 @@ const PIVOT_Y = 0.765;
 /** How high a triangle rises to turn over without touching the frame under it. */
 const LIFT = 0.8;
 
-/** Seconds of play before the tour moves on to the next mode. */
-export const CYCLE = 12;
-
 /** The camera, as an architect would draw the table: an axonometric, or the plan of the diagrams. */
 export const VIEWS = {
   axo: { azimuth: -0.55, polar: 1.03 },
@@ -284,7 +281,7 @@ function netSides(geometry) {
 }
 
 /** Everything in the scene. Runs the game and draws it, one frame at a time. */
-function World({ mode, variant, view, paused, sound, reduced, stage, progress, hits, onAdvance }) {
+function World({ mode, variant, view, paused, sound, reduced, stage, hits }) {
   const { nodes } = useGLTF(MODEL);
   const camera = useThree((s) => s.camera);
 
@@ -418,7 +415,6 @@ function World({ mode, variant, view, paused, sound, reduced, stage, progress, h
       phase: "intro",
       shown: variant,
       paddlesOn: false,
-      cycle: 0,
       faceAngles: [0, 0, 0, 0, 0, 0],
       paddles: SEATS.map((s, k) => {
         const pos = new THREE.Vector3();
@@ -429,14 +425,13 @@ function World({ mode, variant, view, paused, sound, reduced, stage, progress, h
     };
   }
   const props = useRef({});
-  props.current = { mode, variant, paused, sound, onAdvance };
+  props.current = { mode, variant, paused, sound };
 
   // ---------- Choreography: the table assembles, then flips to change color ----------
 
   const play = useCallback(() => {
     const st = state.current;
     st.phase = "play";
-    st.cycle = 0;
     game.start(MODES[props.current.mode], st.sim, 0.35);
   }, [game]);
 
@@ -561,9 +556,9 @@ function World({ mode, variant, view, paused, sound, reduced, stage, progress, h
     if (state.current.phase === "play") flipTo(variant);
   }, [variant, flipTo]);
 
+  // A way to play stays until the visitor picks another: its rally never ends on its own.
   useEffect(() => {
     const st = state.current;
-    st.cycle = 0;
     if (hits.current) hits.current.textContent = "";
     if (st.phase === "play") game.start(MODES[mode], st.sim, 0.5);
   }, [mode, game, hits]);
@@ -582,16 +577,6 @@ function World({ mode, variant, view, paused, sound, reduced, stage, progress, h
     st.sim += dt;
     const now = st.sim;
     const m = MODES[pr.mode];
-
-    // The tour: always on, it carries on from whichever mode was picked.
-    if (st.phase === "play" && dt > 0) {
-      st.cycle += dt;
-      if (st.cycle >= CYCLE) {
-        st.cycle = 0;
-        pr.onAdvance();
-      }
-    }
-    if (progress.current) progress.current.style.transform = `scaleX(${st.phase === "play" ? Math.min(1, st.cycle / CYCLE) : 0})`;
 
     // The game, and what it did since the last frame.
     const events = dt > 0 ? game.update(now) : [];
