@@ -9,7 +9,7 @@
  * kebab-case: /a-web-gl-story, /ping-pong-6. Renaming an era renames its folder in app/ too, and the
  * old address gets a redirect in next.config.mjs. "/" is the homepage, not an era.
  * `ready` is how the travel knows the page has arrived: "signal" waits for `signalTravelReady()`
- * (the room's first rendered frame), "image" waits for the page's priority image to decode, "paint"
+ * (a 3D page's first rendered frames: the room, the table, the booth), "image" waits for the page's priority image to decode, "paint"
  * waits only for the page's first frames (a page with nothing to load).
  */
 const ERAS = [
@@ -59,7 +59,7 @@ const ERAS = [
     title: "Started DJ-ing",
     short: "DJ-ing",
     tone: "ink",
-    ready: "paint",
+    ready: "signal",
   },
   {
     year: 2026,

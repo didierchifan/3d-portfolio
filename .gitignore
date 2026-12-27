@@ -40,3 +40,10 @@ next-env.d.ts
 
 # darts lab: history of saved looks (the shipped look is app/isometric-room/darts/look.json)
 /app/lab/darts/saved.json
+
+# dj booth: worklet bundles are built from app/dj-ing/engine/*.worklet.ts by `npm run dj:worklets`
+/public/dj/worklets/
+# dj booth: lossless masters the record script encodes (scripts/dj/prepare-record.ts)
+/scripts/dj/masters/
+# dj lab: history of saved physics (the shipped physics is app/dj-ing/engine/physics.json)
+/app/lab/dj/saved.json

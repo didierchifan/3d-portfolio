@@ -61,7 +61,7 @@ const ABOUT = {
   "/ping-pong-6": "A hexagonal table for up to six players, winner at Romanian Design Week.",
   "/punctoranj": "My architecture studio, and its website, live.",
   "/a-web-gl-story": "A room in 3D, built with WebGL, to play with in the browser.",
-  "/dj-ing": "Behind the decks for the first time. The page is coming soon.",
+  "/dj-ing": "Two turntables and a mixer to play. Nothing is synced: beatmatch by ear.",
   "/building-websites": "The websites I’ve built most recently.",
 };
 

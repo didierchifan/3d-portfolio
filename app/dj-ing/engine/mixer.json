@@ -1,0 +1,26 @@
+{
+  "levels": {
+    "phonoDbv": 4,
+    "houseDbfs": -12,
+    "phonesDbfs": -12
+  },
+  "laws": {
+    "volumeTaper": 2.5,
+    "eqCurve": 1.5,
+    "isoCurve": 2,
+    "gainTime": 0.008
+  },
+  "meters": {
+    "meterAttack": 0.001,
+    "meterRelease": 0.3
+  },
+  "phones": {
+    "roomDb": -14,
+    "muffleHz": 600,
+    "switchTime": 0.06
+  },
+  "limiter": {
+    "ceilingDb": -1,
+    "limiterRelease": 0.15
+  }
+}

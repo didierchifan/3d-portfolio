@@ -1,0 +1,87 @@
+/* The booth on an upright phone: a full cover asking to turn it. Hidden everywhere else. */
+
+.dj-rotate {
+  display: none;
+}
+
+@media (orientation: portrait) and (pointer: coarse) and (max-width: 1024px) {
+  .dj-rotate {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: grid;
+    place-items: center;
+    padding: 24px;
+    background: #0f0f0f;
+    color: #f5f5f7;
+    font: 400 15px/1.45 var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    text-align: center;
+  }
+}
+
+.dj-rotate__card {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  max-width: 300px;
+  padding: 28px 24px 24px;
+  border: 1px solid rgb(255 255 255 / 0.06);
+  border-radius: 12px;
+  background: #181818;
+}
+
+.dj-rotate__phone {
+  width: 72px;
+  height: 72px;
+  margin-bottom: 8px;
+  fill: none;
+  stroke: #f5f5f7;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.dj-rotate__device {
+  transform-box: view-box;
+  transform-origin: 32px 28px;
+  animation: dj-rotate-turn 2.4s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+}
+
+.dj-rotate__arrow {
+  stroke: #f97316;
+}
+
+.dj-rotate__title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.dj-rotate__text {
+  margin: 0;
+  color: rgb(245 245 247 / 0.62);
+}
+
+/* upright, a beat, turned, a beat, back */
+@keyframes dj-rotate-turn {
+  0%,
+  20% {
+    transform: rotate(0deg);
+  }
+  45%,
+  80% {
+    transform: rotate(-90deg);
+  }
+  100% {
+    transform: rotate(0deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dj-rotate__device {
+    animation: none;
+    transform: rotate(-90deg);
+  }
+}

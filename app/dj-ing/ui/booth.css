@@ -1,0 +1,1127 @@
+/*
+ * The booth's overlay, in the site's language: #181818 cards on a 6% white hairline, #f5f5f7 text, Inter,
+ * the orange accent only for what is on right now.
+ */
+
+/*
+ * The scene runs edge to edge, under the time axis too, like the site's other 3D eras; the camera and the
+ * cards keep clear of the axis instead (--dj-floor). --dj-bottom is the floor plus the deck display.
+ */
+.booth {
+  --dj-floor: var(--time-axis-h, 0px);
+  position: fixed;
+  inset: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  background: #0d0d0e;
+  color: #f5f5f7;
+  font: 400 13px/1.45 var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.booth p {
+  margin: 0;
+}
+
+.booth-stage {
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+}
+
+/* as tall as the floor: the camera measures it */
+.booth-floor {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 1px;
+  height: var(--dj-floor);
+  pointer-events: none;
+  visibility: hidden;
+}
+
+.booth-stage canvas {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.booth-card {
+  border: 1px solid rgb(255 255 255 / 0.06);
+  border-radius: 10px;
+  background: rgb(24 24 24 / 0.88);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.booth-hud {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  right: 12px;
+  z-index: 4;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.booth-hud > * {
+  pointer-events: auto;
+}
+
+/* the overlay's own controls (the mixer panel keeps the bench's look) */
+.booth :is(.booth-hud, .booth-intro, .booth-held, .booth-coach, .dj-display, .dj-a11y) button,
+.booth :is(.booth-hud, .booth-intro, .booth-held, .booth-coach, .dj-display, .dj-a11y) select {
+  min-height: 30px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.booth :is(.booth-hud, .booth-intro, .booth-held, .booth-coach, .dj-display, .dj-a11y) button:hover:not(:disabled) {
+  background: rgb(255 255 255 / 0.06);
+}
+
+.booth :is(.booth-hud, .booth-intro, .booth-held, .booth-coach, .dj-display, .dj-a11y) button:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+.booth :is(.booth-hud, .dj-a11y) button[aria-pressed="true"] {
+  background: rgb(255 255 255 / 0.1);
+  color: #f97316;
+}
+
+.booth :focus-visible {
+  outline: 2px solid rgb(245 245 247 / 0.7);
+  outline-offset: 2px;
+}
+
+.booth kbd {
+  display: inline-block;
+  min-width: 18px;
+  padding: 0 4px;
+  border: 1px solid rgb(255 255 255 / 0.12);
+  border-radius: 4px;
+  color: rgb(245 245 247 / 0.6);
+  font: 500 10px/16px ui-monospace, SFMono-Regular, Menlo, monospace;
+  text-align: center;
+}
+
+.booth-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 12px;
+}
+
+.booth-title span,
+.booth-seg__label,
+.booth-muted,
+.booth-records span {
+  color: rgb(245 245 247 / 0.55);
+}
+
+.booth-title a {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: rgb(255 255 255 / 0.25);
+  text-underline-offset: 3px;
+}
+
+/* /dj-ing: the way home every era has, "Home / DJ-ing", as plain text before the cards */
+.booth-crumbs {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 8px 0 4px;
+  font-size: 14px;
+}
+
+.booth-crumbs__back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  margin-left: -4px;
+  padding-right: 4px;
+  color: rgb(245 245 247 / 0.55);
+  text-decoration: none;
+  transition: color 150ms ease;
+}
+
+.booth-crumbs__sep {
+  color: rgb(245 245 247 / 0.35);
+}
+
+.booth-crumbs__heading {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .booth-crumbs__back:hover {
+    color: #f5f5f7;
+  }
+}
+
+/* before Start only the crumbs and the intro show: the rest of the top bar waits (and keeps its place) */
+.booth[data-intro] .booth-hud {
+  z-index: 7;
+}
+
+.booth[data-intro] .booth-hud > :not(.booth-crumbs, .booth-title) {
+  visibility: hidden;
+}
+
+/* the camera's short labels and the menu are for short screens */
+.booth-short,
+.booth-more-toggle {
+  display: none;
+}
+
+.booth-more {
+  display: contents;
+}
+
+.booth-seg {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+}
+
+.booth-seg__label {
+  padding: 0 8px 0 6px;
+}
+
+.booth-records {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 3px 8px;
+}
+
+.booth-records label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.booth-records select {
+  border: 1px solid rgb(255 255 255 / 0.08);
+  background: #1f1f1f;
+}
+
+.booth-help {
+  position: absolute;
+  left: 12px;
+  bottom: calc(var(--dj-bottom, 0px) + 12px);
+  z-index: 4;
+  display: grid;
+  gap: 8px;
+  max-width: 340px;
+  padding: 12px 14px;
+  color: rgb(245 245 247 / 0.78);
+  font-size: 12px;
+}
+
+.booth-help strong {
+  color: #f5f5f7;
+  font-weight: 600;
+}
+
+.booth-help table {
+  border-collapse: collapse;
+}
+
+.booth-help td {
+  padding: 2px 8px 2px 0;
+  vertical-align: middle;
+}
+
+.booth-help__note {
+  color: rgb(245 245 247 / 0.5);
+}
+
+/* ── the intro: what the booth is, how much help, headphones, start ─────────────────────────────── */
+/* starts under the crumbs (top 14 + 36); when it is too tall it scrolls from its top, not its middle */
+.booth-intro {
+  position: absolute;
+  inset: 0 0 var(--dj-floor);
+  z-index: 6;
+  display: grid;
+  place-items: start center;
+  overflow-y: auto;
+  padding: 62px 24px 24px;
+  background: rgb(13 13 14 / 0.5);
+}
+
+.booth-intro__card {
+  display: grid;
+  gap: 20px;
+  width: min(440px, 100%);
+  margin-block: auto;
+  padding: 24px;
+}
+
+.booth-intro__head {
+  display: grid;
+  gap: 6px;
+}
+
+.booth-intro h2 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+
+.booth-intro__lede {
+  color: rgb(245 245 247 / 0.7);
+  text-wrap: pretty;
+}
+
+.booth-modes {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.booth-modes legend {
+  margin-bottom: 8px;
+  padding: 0;
+  color: rgb(245 245 247 / 0.55);
+}
+
+.booth-modes > p {
+  margin-top: 4px;
+}
+
+.booth-mode {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 2px 10px;
+  padding: 10px 12px;
+  border: 1px solid rgb(255 255 255 / 0.06);
+  border-radius: 8px;
+  cursor: pointer;
+  transition: border-color 120ms ease-out, background-color 120ms ease-out;
+}
+
+.booth-mode:hover {
+  background: rgb(255 255 255 / 0.03);
+}
+
+.booth-mode:has(input:checked) {
+  border-color: rgb(249 115 22 / 0.55);
+  background: rgb(249 115 22 / 0.06);
+}
+
+.booth-mode:has(input:focus-visible) {
+  outline: 2px solid rgb(245 245 247 / 0.7);
+  outline-offset: 2px;
+}
+
+.booth-mode input {
+  grid-row: span 2;
+  margin: 2px 0 0;
+  accent-color: #f97316;
+}
+
+.booth-mode input:focus-visible {
+  outline: none;
+}
+
+.booth-mode strong {
+  font-weight: 600;
+}
+
+.booth-mode span {
+  color: rgb(245 245 247 / 0.55);
+}
+
+.booth-intro__phones {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  color: rgb(245 245 247 / 0.7);
+}
+
+.booth-intro__phones svg {
+  flex: none;
+  margin-top: 1px;
+  color: #f5f5f7;
+}
+
+.booth-intro__phones strong {
+  color: #f5f5f7;
+  font-weight: 600;
+}
+
+.booth-intro__start {
+  justify-self: start;
+}
+
+.booth :is(.booth-intro, .booth-held, .booth-coach) .booth-primary {
+  min-height: 36px;
+  padding: 0 16px;
+  background: #f97316;
+  color: #121212;
+  font-weight: 600;
+}
+
+.booth :is(.booth-intro, .booth-held, .booth-coach) .booth-primary:hover:not(:disabled) {
+  background: #fb8a3c;
+}
+
+.booth-error {
+  color: #ff8a7a;
+}
+
+.booth-error--float {
+  position: absolute;
+  left: 12px;
+  bottom: calc(var(--dj-bottom, 0px) + 12px);
+  padding: 8px 12px;
+}
+
+/* the browser stopped the sound (an iOS call, Siri, a locked screen): one tap brings it back */
+.booth .booth-paused {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 6;
+  min-height: 44px;
+  padding: 0 18px;
+  color: #f5f5f7;
+  font: inherit;
+  cursor: pointer;
+  transform: translate(-50%, -50%);
+}
+
+/* the mixer's HTML panel: the 3D WARM4's keyboard and screen-reader twin, docked on the right when open */
+.booth-mixer {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  width: 572px;
+  height: 100%;
+  overflow-y: auto;
+  padding: 12px 12px calc(var(--dj-floor) + 12px);
+  border-left: 1px solid rgb(255 255 255 / 0.06);
+  background: #121212;
+}
+
+/* closed, it is out of sight but still in the tab order; reached by Tab, it opens over the stage */
+.booth--mixer-closed {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.booth--mixer-closed .booth-mixer {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 5;
+  box-shadow: -12px 0 32px rgb(0 0 0 / 0.5);
+}
+
+.booth--mixer-closed .booth-mixer:not(:focus-within) {
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* a record out of the crate, waiting for a deck */
+.booth-held {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--dj-bottom, 0px) + 60px);
+  z-index: 4;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 16px;
+  max-width: calc(100% - 24px);
+  padding: 10px 12px;
+  transform: translateX(-50%);
+}
+
+.booth-held__record {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.booth-held__record div {
+  display: grid;
+}
+
+.booth-held__record strong {
+  font-weight: 600;
+}
+
+.booth-held__record span {
+  color: rgb(245 245 247 / 0.55);
+}
+
+.booth-held__dot {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 4px #111, 0 0 0 5px rgb(255 255 255 / 0.08);
+}
+
+.booth-held__decks {
+  display: flex;
+  gap: 6px;
+}
+
+.booth .booth-held .booth-primary:disabled {
+  background: rgb(255 255 255 / 0.08);
+  color: rgb(245 245 247 / 0.4);
+  cursor: default;
+}
+
+.booth-held__back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: rgb(245 245 247 / 0.7) !important;
+}
+
+/* what a mixer knob reads while it turns */
+.booth-readout {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--dj-bottom, 0px) + 16px);
+  padding: 6px 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: pre;
+  transform: translateX(-50%);
+  opacity: 0;
+  transition: opacity 160ms ease-out;
+  pointer-events: none;
+}
+
+.booth-readout[data-on="1"] {
+  opacity: 1;
+  transition-duration: 60ms;
+}
+
+/* a sleeve held up has its own card: the readout would only repeat it */
+.booth-readout[data-held="1"] {
+  opacity: 0;
+}
+
+.booth-physics summary {
+  padding: 6px 2px;
+  color: rgb(245 245 247 / 0.7);
+  cursor: pointer;
+}
+
+.booth-physics[open] {
+  display: grid;
+  gap: 8px;
+}
+
+.booth-toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--time-axis-h, 0px) + 16px);
+  padding: 8px 14px;
+  transform: translateX(-50%);
+}
+
+/* ── the deck display: live BPM (mode 2), or the CDJ-style waveforms and hints (mode 3) ─────────── */
+.dj-display {
+  position: absolute;
+  left: 12px;
+  bottom: calc(var(--dj-floor) + 12px);
+  z-index: 3;
+}
+
+.dj-display--compact {
+  padding: 8px 12px;
+}
+
+.dj-display--full {
+  right: 12px;
+  display: grid;
+  grid-template-columns: 196px minmax(0, 1fr);
+  gap: 10px 14px;
+  padding: 10px 12px 8px;
+}
+
+.dj-display__decks {
+  display: grid;
+  gap: 4px;
+}
+
+.dj-display--full .dj-display__decks {
+  grid-template-rows: 1fr 1fr;
+  gap: 0;
+}
+
+.dj-deck {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 0 8px;
+  min-width: 0;
+}
+
+.dj-display--compact .dj-deck {
+  grid-template-columns: 14px minmax(0, 132px) 76px;
+}
+
+.dj-display--full .dj-deck {
+  grid-template-rows: auto auto;
+  align-content: center;
+}
+
+.dj-deck__name {
+  font-weight: 600;
+}
+
+.dj-deck__title {
+  overflow: hidden;
+  color: rgb(245 245 247 / 0.55);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dj-deck__bpm {
+  justify-self: end;
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.dj-deck__bpm small {
+  margin-left: 4px;
+  color: rgb(245 245 247 / 0.5);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+}
+
+.dj-deck__pitch {
+  grid-column: 2 / 4;
+  justify-self: end;
+  color: rgb(245 245 247 / 0.6);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.dj-display__wave {
+  min-width: 0;
+  height: 142px;
+}
+
+.dj-display__wave canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: auto;
+}
+
+.dj-display__status {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 24px;
+  padding-top: 8px;
+  border-top: 1px solid rgb(255 255 255 / 0.06);
+}
+
+.dj-status {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-height: 22px;
+}
+
+.dj-status__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: rgb(245 245 247 / 0.5);
+}
+
+/* a small dot says how it stands: settled, close, or off */
+.dj-status__label::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.18);
+  transform: translateY(-1px);
+}
+
+.dj-status[data-tone="good"] .dj-status__label::before {
+  background: #86d9a0;
+}
+
+.dj-status[data-tone="near"] .dj-status__label::before {
+  background: #e8a33d;
+}
+
+.dj-status[data-tone="off"] .dj-status__label::before {
+  background: #ff8a7a;
+}
+
+.dj-status__ms {
+  font-variant-numeric: tabular-nums;
+  color: rgb(245 245 247 / 0.75);
+}
+
+.dj-status__hint {
+  color: rgb(245 245 247 / 0.5);
+}
+
+.dj-display .dj-status--lock {
+  margin-left: auto;
+}
+
+.dj-status--lock[data-tone="locked"] > span:first-child {
+  color: #f97316;
+  font-weight: 600;
+}
+
+.dj-zoom {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  color: rgb(245 245 247 / 0.55);
+  font-variant-numeric: tabular-nums;
+}
+
+.booth .dj-zoom button {
+  min-width: 28px;
+  min-height: 26px;
+  padding: 0;
+}
+
+.dj-zoom span {
+  min-width: 30px;
+  text-align: center;
+}
+
+/* ── the first visit's walkthrough (modes 2 and 3) ────────────────────────────────────────────────── */
+.booth-coach {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--dj-bottom, 0px) + 24px);
+  z-index: 6;
+  display: grid;
+  gap: 8px;
+  width: min(420px, calc(100% - 24px));
+  padding: 14px 16px 12px;
+  transform: translateX(-50%);
+  animation: booth-rise 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.booth-coach__count {
+  color: rgb(245 245 247 / 0.5);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.booth-coach h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.booth-coach > p:not(.booth-coach__count) {
+  color: rgb(245 245 247 / 0.78);
+  text-wrap: pretty;
+}
+
+.booth-coach__actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.booth-coach__actions > div {
+  display: flex;
+  gap: 6px;
+}
+
+.booth-coach__actions > button:first-child {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: rgb(245 245 247 / 0.7);
+}
+
+@keyframes booth-rise {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .booth-coach {
+    animation: none;
+  }
+}
+
+/* short screens (a phone on its side): a slimmer top bar and display, so the booth still shows */
+@media (max-height: 560px) {
+  .booth-hud {
+    top: 8px;
+    left: 8px;
+    right: 8px;
+    gap: 6px;
+  }
+
+  .booth-hud kbd {
+    display: none;
+  }
+
+  .booth-hud {
+    flex-wrap: nowrap;
+  }
+
+  .booth-long {
+    display: none;
+  }
+
+  .booth-short {
+    display: inline;
+  }
+
+  .booth-cameras {
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  /* everything but the camera folds into one menu, opened from the top bar's end */
+  .booth .booth-hud button.booth-more-toggle {
+    display: inline-flex;
+    align-items: center;
+    flex: none;
+    margin-left: auto;
+    padding: 0 14px;
+    border: 1px solid rgb(255 255 255 / 0.06);
+    border-radius: 10px;
+    background: rgb(24 24 24 / 0.88);
+    color: #f5f5f7;
+  }
+
+  .booth .booth-hud button.booth-more-toggle[aria-expanded="true"] {
+    color: #f97316;
+  }
+
+  .booth-more {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    z-index: 2;
+    display: none;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 6px;
+    max-height: calc(100vh - 140px);
+    overflow-y: auto;
+  }
+
+  .booth-more[data-open="1"] {
+    display: flex;
+  }
+
+  .booth-more .booth-records {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 6px 8px;
+  }
+
+  .booth .booth-hud button,
+  .booth .booth-hud select {
+    min-height: 26px;
+    padding: 0 8px;
+  }
+
+  .dj-display {
+    left: 8px;
+    bottom: calc(var(--dj-floor) + 8px);
+  }
+
+  .dj-display--full {
+    right: 8px;
+    grid-template-columns: 112px minmax(0, 1fr);
+    gap: 6px 10px;
+    padding: 6px 10px;
+  }
+
+  .dj-display__wave {
+    height: 78px;
+  }
+
+  .dj-display__status {
+    padding-top: 4px;
+    font-size: 12px;
+  }
+
+  .dj-deck__title,
+  .dj-status__hint {
+    display: none;
+  }
+}
+
+/* a short screen (a phone on its side, a small laptop): the intro in two columns, the modes beside the
+   rest, so Start is in sight */
+@media (max-height: 760px) and (min-width: 640px) {
+  .booth-intro {
+    padding: 62px 16px 16px;
+  }
+
+  .booth-intro__card {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+    grid-template-areas:
+      "head modes"
+      "phones modes"
+      "start modes"
+      "error modes";
+    align-items: start;
+    gap: 12px 20px;
+    width: min(780px, 100%);
+    padding: 16px 18px;
+  }
+
+  .booth-intro__head {
+    grid-area: head;
+  }
+
+  .booth-modes {
+    grid-area: modes;
+  }
+
+  .booth-intro__phones {
+    grid-area: phones;
+  }
+
+  .booth-intro__start {
+    grid-area: start;
+  }
+
+  .booth-intro__card > .booth-error {
+    grid-area: error;
+  }
+
+  .booth-intro h2 {
+    font-size: 17px;
+  }
+
+  .booth-mode {
+    padding: 7px 10px;
+  }
+
+  .booth-modes legend {
+    margin-bottom: 4px;
+  }
+}
+
+/* the top bar's slimmer row on short screens ends at 8 + 36 */
+@media (max-height: 560px) and (min-width: 640px) {
+  .booth-intro {
+    padding: 52px 12px 12px;
+  }
+}
+
+/* a phone on its side: the display keeps to two thin waveforms and one line of words */
+@media (max-height: 460px) {
+  .booth-intro {
+    padding: 48px 12px 8px;
+  }
+
+  .booth-intro__card {
+    gap: 10px 20px;
+    padding: 12px 16px;
+  }
+
+  .booth-intro__lede,
+  .booth-intro__phones,
+  .booth-mode span {
+    font-size: 12px;
+    line-height: 1.4;
+  }
+
+  .booth-mode {
+    padding: 6px 10px;
+  }
+
+  .booth-modes legend {
+    margin-bottom: 2px;
+  }
+
+  /* "you can change it at any time": the top bar's mode switch says so once the booth is open */
+  .booth-modes > p {
+    display: none;
+  }
+
+  @media (max-height: 380px) {
+    .booth-intro {
+      padding: 46px 12px 6px;
+    }
+
+    .booth-intro__card {
+      padding: 10px 14px;
+    }
+
+    .booth-modes {
+      gap: 4px;
+    }
+
+    .booth-mode {
+      padding: 5px 10px;
+    }
+
+    .booth-mode span {
+      line-height: 1.3;
+    }
+  }
+
+  .dj-display--full {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 4px 10px;
+    padding: 5px 8px 4px;
+  }
+
+  .dj-display--full .dj-deck {
+    grid-template-columns: 12px auto;
+    gap: 0 6px;
+  }
+
+  .dj-display--full .dj-deck__bpm {
+    font-size: 13px;
+  }
+
+  .dj-display--full .dj-deck__bpm small {
+    display: none;
+  }
+
+  .dj-display--full .dj-deck__pitch {
+    grid-column: 2;
+    font-size: 11px;
+    line-height: 1.2;
+  }
+
+  .dj-display__wave {
+    height: 58px;
+  }
+
+  .dj-display__status {
+    gap: 2px 14px;
+    padding-top: 3px;
+    font-size: 11px;
+  }
+
+  .dj-status {
+    min-height: 18px;
+    gap: 6px;
+  }
+
+  .booth .dj-zoom button {
+    min-height: 20px;
+  }
+}
+
+/* narrower screens: the mixer slides over the stage instead of beside it */
+@media (max-width: 1180px) {
+  .booth {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .booth-mixer {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 5;
+    max-width: 100%;
+    box-shadow: -12px 0 32px rgb(0 0 0 / 0.5);
+  }
+
+  .booth-help {
+    display: none;
+  }
+}
+
+/*
+ * Each deck's controls as HTML, for the keyboard and screen readers: out of sight until one has focus,
+ * then shown on that deck's side.
+ */
+.dj-a11y {
+  position: absolute;
+  /* above the deck display, which it would otherwise cover */
+  bottom: calc(var(--dj-bottom, 0px) + 12px);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  max-width: min(520px, 46%);
+  padding: 6px;
+  border: 1px solid rgb(255 255 255 / 0.06);
+  border-radius: 10px;
+  background: rgb(24 24 24 / 0.92);
+  clip-path: inset(50%);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.dj-a11y--A {
+  left: 12px;
+}
+
+.dj-a11y--B {
+  right: 12px;
+}
+
+.dj-a11y:focus-within {
+  clip-path: none;
+  opacity: 1;
+  pointer-events: auto;
+  z-index: 4;
+}
+
+.dj-a11y__slider {
+  display: inline-flex;
+  align-items: center;
+  min-height: 30px;
+  padding: 0 10px;
+  border: 1px solid rgb(255 255 255 / 0.1);
+  border-radius: 7px;
+  font-variant-numeric: tabular-nums;
+}
