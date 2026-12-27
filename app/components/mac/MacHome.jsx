@@ -1,7 +1,8 @@
 "use client";
 // The homepage: the Macintosh standing on the time axis over the dithered field. A disk sits on each
-// era; the one the axis is sent to flies into the Mac's drive and its era comes up on the screen. Tap
-// the screen, tap an era or press Enter and the camera dives into the screen, then on to the era's page.
+// era; the one the axis is sent to (a key, a drag, a tap on its disk) flies into the Mac's drive and its
+// era comes up on the screen. Picking never travels: once it's up, the Mac invites the trip (it leans in),
+// and a click on the Mac, Enter or the phone's travel key dives into the screen, then on to the era's page.
 // Phones open locked (home/lock.js): slid, the axis and the Mac come in.
 //
 // Every setting is a file. The field, axis and name are the dithered homepage's (home/config.json,
@@ -9,13 +10,14 @@
 // mounts this with its panel (`look` live, `preview`, and its own chrome as children).
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 
 import { STATIONS } from "@/app/components/time-travel/stations";
 import { createDither } from "@/app/components/home/core";
 import { BEAMS, TRAVEL, TUNNEL, createTravel } from "@/app/components/home/travel";
-import Axis, { AXIS, TOUCH } from "@/app/components/home/Axis";
+import Axis, { AXIS, TOUCH, camel } from "@/app/components/home/Axis";
 import Name from "@/app/components/home/Name";
 import { DOT } from "@/app/components/home/dot";
 import { OPENING } from "@/app/components/home/opening";
@@ -30,9 +32,12 @@ import { arrive } from "./arrive";
 import { holdPresses, holdingPresses, releasePresses } from "./busy";
 import { createLive } from "./live";
 import { homecoming } from "./back";
+import Menu from "./Menu";
 import { normalizeLook } from "./look";
+import { createWords } from "./words";
 import LOOK from "./look.json";
 import { isNarrow, loadShot } from "./shots";
+import { DISK } from "./shader";
 import "./mac.css";
 
 // The lock screen's slide: fetched only when a phone is locked.
@@ -42,6 +47,11 @@ const Unlock = dynamic(() => import("@/app/components/home/Unlock"), { ssr: fals
 export const SHIPPED_LOOK = normalizeLook(LOOK);
 /** The dive goes on to the era's page. */
 const LIVE = { scrub: null, cruise: false, goToPage: true };
+/** The how-to line: picking is the axis's, travelling is the Mac's (a tap on an era only picks it here). */
+const HINT = {
+  keys: ["Drag, scroll or use the arrow keys to pick", "Click the Mac or press Enter to travel"],
+  touch: ["Drag to pick", "Tap the Mac to travel"],
+};
 /** The year the axis opens on (back from an era's page, that era's). */
 const START_YEAR = 2022;
 /** Back from an era's page, how long its picture on the Mac's screen may take to load before the Mac comes out. */
@@ -108,6 +118,14 @@ export default function MacHome({ look = SHIPPED_LOOK, preview = LIVE, apiRef = 
   const pending = useRef(null); // a dive waiting on a disk: an era's path, or "*" for whichever goes in
   const needle = useRef(era); // the era at the needle, as the axis says it
   const diskEvents = useRef({});
+  const label = useRef(null); // the year and name under the disk stopped under the Mac
+  const labelAt = useRef({ key: null, x: NaN, y: NaN, a: -1 }); // …as last written
+  // The project's sentence while its disk is in (words.js): on the screen, or in this element under the
+  // disk's name ("under the Mac", which keeps the name where its disk stopped: held) or beside the Mac.
+  const wordsEl = useRef(null);
+  const words = useRef(null);
+  const held = useRef(null); // { key, x, y }
+  const clearings = useRef({ texts: [], words: null }); // the field's: the name and how-to line, and the words'
 
   // ---------- the lock screen (phones) ----------
   const { lock, gated, round, unlock, relock } = useLock(nameRef, () => home.knobs, { open: !!ret });
@@ -119,29 +137,61 @@ export default function MacHome({ look = SHIPPED_LOOK, preview = LIVE, apiRef = 
   }, [pullsOut]);
 
   // ---------- the field (the dithered homepage's own) ----------
-  const onFrame = useCallback((t, light) => {
-    // the dive carries the axis toward the camera and fades it, as the homepage's trip did
-    const p = progress.current;
-    axis.current?.setCamera(1 + 1.6 * p * p, 1 - smoothstep(0.02, 0.3, p));
-    axis.current?.light(light);
-  }, []);
-  // phones picture the page from outside the field's loop (the slide's glass): its canvas keeps its last frame
-  const [readable] = useState(() => window.matchMedia(TOUCH).matches);
+  const touch = useRef(null); // phones: the axis runs on behind the Mac
+  touch.current ??= window.matchMedia(TOUCH);
+  const cutAt = useRef({ el: null, v: "" }); // the axis element, and the cut last written on it
+  const onFrame = useCallback(
+    (t, light) => {
+      // the dive carries the axis toward the camera and fades it, as the homepage's trip did
+      const p = progress.current;
+      const zoom = 1 + 1.6 * p * p;
+      axis.current?.setCamera(zoom, 1 - smoothstep(0.02, 0.3, p));
+      axis.current?.light(light);
+      // desktop: the axis stops short of the Mac either side (mac.css), wherever the Mac is now (it turns to
+      // the pointer and leans in). The axis's own px: it's scaled by its size, and by the dive.
+      const c = cutAt.current;
+      const box = touch.current.matches ? null : mac.current?.caseBox();
+      if (!box) return;
+      if (!c.el?.isConnected) c.el = root.current?.querySelector(".hd-axis") ?? null;
+      if (!c.el) return;
+      const { cut, cutFade } = lookRef.current.stage;
+      const s = (home.axis.follow ? zoom : 1) * home.axis.size;
+      const mid = window.innerWidth / 2;
+      const px = (v) => `${(v / s).toFixed(1)}px`;
+      const v = `${px(mid - box.left + cut)} ${px(box.right - mid + cut)} ${px(cutFade)}`;
+      if (v === c.v) return;
+      c.v = v;
+      const [l, r, f] = v.split(" ");
+      c.el.style.setProperty("--mac-cut-l", l);
+      c.el.style.setProperty("--mac-cut-r", r);
+      c.el.style.setProperty("--mac-cut-fade", f);
+    },
+    [home],
+  );
+  // Glass pictures the page from outside the field's loop (the menu's on every screen; the slide's and the
+  // keys' on phones): its canvas keeps its last frame.
+  const readable = true;
   useEffect(
     () => createDither({ canvas: fieldCanvas.current, variant: home.variant, look: home.look, params: home.params, knobs: home.knobs, travel: travel.current, onFrame, readable }),
     [home, onFrame, readable],
   );
 
+  /** The field's clearings: the texts' (measured below), and the words' label's while it shows (words.js). */
+  const syncClearings = useCallback(() => {
+    const c = clearings.current;
+    home.knobs.boxes = c.words ? [...c.texts, c.words] : c.texts;
+  }, [home]);
   // the field's clearings under the name and the how-to line (the slide, while locked), as Home.jsx measures them
   useEffect(() => {
     const els = [gated ? gate.current : axis.current?.hintEl?.(), nameRef.current].filter(Boolean);
     const boxOf = (el) =>
       el === nameRef.current ? { left: el.offsetLeft, top: el.offsetTop, width: el.offsetWidth, height: el.offsetHeight } : el.getBoundingClientRect();
     const measure = () => {
-      home.knobs.boxes = els.map((el) => {
+      clearings.current.texts = els.map((el) => {
         const r = boxOf(el);
         return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width / 2, h: r.height / 2 };
       });
+      syncClearings();
     };
     measure();
     const ro = new ResizeObserver(measure);
@@ -152,14 +202,15 @@ export default function MacHome({ look = SHIPPED_LOOK, preview = LIVE, apiRef = 
       ro.disconnect();
       window.removeEventListener("resize", measure);
     };
-  }, [home, gated]);
+  }, [home, gated, syncClearings]);
 
   // ---------- the Mac ----------
-  /** Put an era on the screen (its screenshot loaded first, for the "page" contents). */
+  /** Put an era on the screen (its screenshots loaded first, for the "page" contents): the desktop's, and on
+   *  a phone the phone's too (the Mac at rest shows the desktop's page; the dive turns it into the phone's). */
   const show = useCallback(async (to) => {
-    const shot = await loadShot(to.path, isNarrow());
+    const [shot, phone] = await Promise.all([loadShot(to.path, false), isNarrow() ? loadShot(to.path, true) : null]);
     if (eraRef.current.path !== to.path) return false;
-    mac.current?.setContent({ era: to, shot });
+    mac.current?.setContent({ era: to, shot, phone });
     return true;
   }, []);
 
@@ -176,6 +227,14 @@ export default function MacHome({ look = SHIPPED_LOOK, preview = LIVE, apiRef = 
             movingRef.current = busy;
             setMoving(busy);
           }
+          // ready to go in: the Mac invites the trip (mac.js leans in; the how-to line lights its travel line)
+          const inv = invitation.current;
+          const ready = !!inv.check?.();
+          if (ready !== inv.ready) {
+            inv.ready = ready;
+            mac.current?.setInvite(ready);
+            root.current?.toggleAttribute("data-ready", ready);
+          }
           // late in a dive on to the page the screen is the page, but a picture of it until it's live: the
           // watch, and presses held for the page (busy.js). Gone on to it, arrive.js lets them go; short of
           // that, or backing out, a tap is the dive's again
@@ -185,6 +244,8 @@ export default function MacHome({ look = SHIPPED_LOOK, preview = LIVE, apiRef = 
           if (late) holdPresses({ ...lookRef.current.busy, cell: home.look.pixelSize });
           else releasePresses(false);
         },
+        // the mouse on the case, ready: a pointer, and the label at it says what a click does
+        hover: (over) => root.current?.toggleAttribute("data-over", over),
         // the page on the screen (itself, or the dive's last frame) holds over the route change, then
         // dissolves into the page (arrive.js)
         navigate: (to, { live: shown } = {}) => {
@@ -213,6 +274,7 @@ export default function MacHome({ look = SHIPPED_LOOK, preview = LIVE, apiRef = 
         // back from a page and out of the screen: the way back is over
         home: () => ret?.end(),
         rail: () => diskEvents.current.rail(),
+        label: (key, x, y, alpha) => diskEvents.current.label(key, x, y, alpha),
         load: (key) => diskEvents.current.load(key),
         eject: (key) => diskEvents.current.eject(key),
       },
@@ -221,6 +283,27 @@ export default function MacHome({ look = SHIPPED_LOOK, preview = LIVE, apiRef = 
     const l = createLive();
     live.current = l;
     m.setLive(l);
+    const w = createWords({
+      mac: m,
+      el: wordsEl.current,
+      // the disk's name held under the Mac (diskEvents.label): its middle and top, and its size
+      label: () => {
+        const h = held.current;
+        const el = label.current;
+        return h && el ? { x: h.x, y: h.y, w: el.offsetWidth, h: el.offsetHeight } : null;
+      },
+      floor: () => {
+        const hint = root.current?.querySelector(".hd-hint")?.getBoundingClientRect();
+        return hint?.height ? hint.top - 10 : window.innerHeight - 24;
+      },
+      onBox: (box) => {
+        if (!box && !clearings.current.words) return;
+        clearings.current.words = box;
+        syncClearings();
+      },
+    });
+    w.setLook(lookRef.current);
+    words.current = w;
 
     // Back from an era's page: the camera at the match, under the picture of the page left (the browser
     // holds it, and every animation frame, while the route changes). The era's own picture first, the
@@ -242,21 +325,24 @@ export default function MacHome({ look = SHIPPED_LOOK, preview = LIVE, apiRef = 
     return () => {
       alive = false;
       if (begun) ret.end();
+      w.destroy();
+      words.current = null;
       m.destroy();
       mac.current = null;
       l.destroy();
       live.current = null;
     };
-  }, [home, router, ret, pullsOut, show]);
-
+  }, [home, router, ret, pullsOut, show, syncClearings]);
 
   useEffect(() => {
     mac.current?.setLook(lookRef.current);
+    words.current?.setLook(lookRef.current);
   }, [lookKey]);
 
   // locked, the Mac waits out of sight with the axis
   useEffect(() => {
     mac.current?.setHidden(gated);
+    words.current?.hold(gated);
   }, [gated]);
 
   const { scrub, cruise, goToPage } = preview;
@@ -331,10 +417,13 @@ export default function MacHome({ look = SHIPPED_LOOK, preview = LIVE, apiRef = 
     },
     [diveInto],
   );
+  // The menu's way in: the same trip, from the era's nearest place on the axis.
+  const travelTo = useCallback((to) => axis.current?.travelTo?.(to.path), []);
 
   // ---------- the disks ----------
-  // The axis glides to an era (a key, a tap, a drag let go) only once that era's disk is in the Mac, and
-  // a moment more: it holds still meanwhile, so no disk flies across another one sliding by.
+  // The axis glides to an era (a key, a tap, a drag let go) only once that era's disk has left it, on its
+  // way under the Mac (mac.js releases): it holds still till then, so no disk slides under one lifting off.
+  // It glides as the old disk waits under the Mac, which then lands on its year beside the Mac.
   useEffect(() => {
     const a = axis.current;
     a?.gate?.((key) => {
@@ -342,7 +431,7 @@ export default function MacHome({ look = SHIPPED_LOOK, preview = LIVE, apiRef = 
       if (!k.show || !key) return true;
       // an era too far off to be drawn has no disk to wait for yet: the axis goes, and waits once it's near
       if (!root.current?.querySelector(`.hd-axis .hd-era[data-era="${CSS.escape(key)}"]`)) return true;
-      return loadedIn.current.key === key && performance.now() - loadedIn.current.at >= k.pause;
+      return mac.current?.releases(key) ?? true;
     });
     return () => a?.gate?.(null);
   }, []);
@@ -357,6 +446,7 @@ export default function MacHome({ look = SHIPPED_LOOK, preview = LIVE, apiRef = 
     const target = axis.current?.getTarget?.();
     if (!target) return true; // mid-drag or coasting
     if (loadedIn.current.key !== target) return true; // its disk isn't in yet
+    if (performance.now() - loadedIn.current.at < lookRef.current.disk.pause) return true; // a moment more
     const dot = root.current?.querySelector(`.hd-axis .hd-era[data-era="${CSS.escape(target)}"] .hd-era__dot`)?.getBoundingClientRect();
     const at = root.current?.querySelector(".hd-axis__needle")?.getBoundingClientRect();
     return !dot || !at || Math.abs(dot.left + dot.width / 2 - (at.left + at.width / 2)) > 1.5; // still gliding
@@ -420,8 +510,66 @@ export default function MacHome({ look = SHIPPED_LOOK, preview = LIVE, apiRef = 
         it.endX = it.x - shift;
         it.endFade = fadeAt(it.endX);
       }
+      // Desktop: no disk ever goes behind the Mac. The axis stops short of it either side (onFrame), and a
+      // disk fades out as its near edge comes to where the axis stops (faded as the line is there). Past
+      // that it waits, unseen, at that end, so the one sent to the Mac leaves from beside it, never from
+      // behind it, and one carried across the middle comes back at the other end.
+      const box = touch.current.matches ? null : mac.current?.caseBox();
+      if (box) {
+        const { cut, cutFade } = lookRef.current.stage;
+        const hw = 0.5 * lookRef.current.disk.size * window.innerHeight * (DISK.W / DISK.H); // a disk's half width
+        const [lo, hi] = [box.left - cut - hw, box.right + cut + hw]; // its centre, its near edge at the axis's end
+        const mid = (box.left + box.right) / 2;
+        const clear = (x, fade) => {
+          const out = x < mid ? lo - x : x - hi; // how far its near edge is past the axis's end
+          if (out >= cutFade) return [x, fade];
+          if (out <= 0) return [x < mid ? lo : hi, 0];
+          return [x, fade * (out / cutFade)];
+        };
+        for (const it of items) {
+          [it.x, it.fade] = clear(it.x, it.fade);
+          [it.endX, it.endFade] = clear(it.endX, it.endFade);
+        }
+      }
       if (presses.current.queue.length) setTimeout(nextPress, 0);
-      return { items, target };
+      // the disk stopped under the Mac keeps its name, under it, above the how-to line
+      const hint = root.current?.querySelector(".hd-hint")?.getBoundingClientRect();
+      const floor = hint?.height ? hint.top - 10 : window.innerHeight - 24;
+      // (and "under the Mac", the room its sentence will take under it)
+      return { items, target, floor, label: (label.current?.offsetHeight ?? 0) + (words.current?.reserve() ?? 0) };
+    },
+    // its year and name under the disk stopped under the Mac (client px: its middle, its top)
+    label: (key, x, y, alpha) => {
+      // "under the Mac" (words.js): the name of the disk going in stays where the disk stopped, and its
+      // sentence comes under it once the disk is in. It goes when the disk starts out, or when another era
+      // is picked before it's in. A disk already in (the first, or back from its page) gets it there too.
+      if (lookRef.current.words.mode === "under the Mac" && mac.current?.phase === "idle") {
+        const target = axis.current?.getTarget?.() ?? null;
+        const inKey = loadedIn.current.key;
+        let h = held.current;
+        if (h && target && target !== h.key) h = held.current = null;
+        if (!h && key && key === target && alpha >= 0.99) h = held.current = { key, x, y };
+        else if (!h && !key && inKey && target === inKey) h = held.current = { key: inKey, ...mac.current.underLabel() };
+        if (h && key === h.key && alpha >= 0.99) [h.x, h.y] = [x, y];
+        if (h && (!key || key === h.key)) [key, x, y, alpha] = [h.key, h.x, h.y, 1];
+      } else held.current = null;
+      const el = label.current;
+      const s = labelAt.current;
+      if (!el) return;
+      const a = Math.round(alpha * 100) / 100;
+      if (a !== s.a) el.style.opacity = String((s.a = a));
+      if (!key || a <= 0) return;
+      if (key !== s.key) {
+        s.key = key;
+        const st = STATIONS.find((x) => x.path === pathOf(key));
+        el.firstChild.textContent = st?.year ?? "";
+        el.lastChild.textContent = st ? camel(st.short) : "";
+      }
+      const [rx, ry] = [Math.round(x), Math.round(y)];
+      if (rx !== s.x || ry !== s.y) {
+        [s.x, s.y] = [rx, ry];
+        el.style.transform = `translate3d(${rx}px, ${ry}px, 0) translateX(-50%)`;
+      }
     },
     // a disk is in: its era comes up (and a dive waiting on it goes)
     load: (key) => {
@@ -429,6 +577,8 @@ export default function MacHome({ look = SHIPPED_LOOK, preview = LIVE, apiRef = 
       if (!to) return;
       loaded.current = to.path;
       loadedIn.current = { key, at: performance.now() };
+      // its sentence (words.js); in out of sight (coming home from its page, the camera inside), already read
+      words.current?.load(to, { seen: mac.current?.phase !== "idle" });
       eraRef.current = to;
       setEra(to);
       show(to);
@@ -440,6 +590,8 @@ export default function MacHome({ look = SHIPPED_LOOK, preview = LIVE, apiRef = 
       if (live.current?.era?.path === pathOf(key) && !pending.current && mac.current?.phase === "idle") live.current.release();
       loaded.current = null;
       loadedIn.current = { key: null, at: 0 };
+      words.current?.eject(); // its sentence goes the moment it starts out
+      held.current = null;
       if (lookRef.current.disk.between === "asks for a disk") mac.current?.setEmpty();
     },
   };
@@ -488,8 +640,28 @@ export default function MacHome({ look = SHIPPED_LOOK, preview = LIVE, apiRef = 
     [],
   );
 
-  // A tap (a press that doesn't move; a drag slides the axis): on the screen it dives, during a dive it
-  // backs out. The axis and the lab's controls keep their own, except where the Mac stands in front of
+  // ---------- the invitation ----------
+  // Picking a project (a key, a drag, a tap on its disk) never travels: its disk goes in and it comes up on
+  // the screen. Then, everything still, the Mac invites the trip: it leans in (mac.js), the mouse on it
+  // gets a pointer and a label, the how-to line lights its travel line, and a click on the Mac goes in.
+  const gatedRef = useRef(gated);
+  gatedRef.current = gated;
+  const invitation = useRef({ ready: false, check: null });
+  invitation.current.check = () => {
+    if (gatedRef.current || mac.current?.phase !== "idle" || progress.current > 0) return false;
+    const target = axis.current?.getTarget?.();
+    if (!target) return false; // dragged, coasting, between eras
+    // with disks: its disk is in, a moment has passed and the axis has brought it under the needle
+    return !lookRef.current.disk.show || !swapping();
+  };
+  const inviteLabel = useRef(null);
+  const onPointerMove = (e) => {
+    const el = inviteLabel.current;
+    if (el && e.pointerType === "mouse") el.style.transform = `translate3d(${Math.round(e.clientX)}px, ${Math.round(e.clientY)}px, 0)`;
+  };
+
+  // A tap (a press that doesn't move; a drag slides the axis): on the Mac, ready, it dives; during a dive
+  // it backs out. The axis and the lab's controls keep their own, except where the Mac stands in front of
   // the axis: a press there is the Mac's.
   const press = useRef(null);
   const onPointerDown = (e) => {
@@ -508,7 +680,7 @@ export default function MacHome({ look = SHIPPED_LOOK, preview = LIVE, apiRef = 
     if (m.phase !== "idle") {
       if (!holdingPresses()) m.back();
     }
-    else if (m.hitScreen(e.clientX, e.clientY)) dive();
+    else if (invitation.current.ready && m.hitCase(e.clientX, e.clientY)) dive();
   };
 
   return (
@@ -520,18 +692,37 @@ export default function MacHome({ look = SHIPPED_LOOK, preview = LIVE, apiRef = 
       data-disks={look.disk.show ? "" : undefined}
       style={{ "--mac-disk": look.disk.size, "--mac-gap": `${look.disk.gap}px` }}
       onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
     >
       <canvas ref={fieldCanvas} className="hd-canvas" aria-hidden="true" />
       <canvas ref={macCanvas} className="mac-home__canvas" aria-hidden="true" />
+      {/* the disk under the Mac: its year and name (mac.js places it; the axis's live line says them) */}
+      <p ref={label} className="mac-home__label" aria-hidden="true">
+        <span className="mac-home__label-year" />
+        <span className="mac-home__label-name" />
+      </p>
+      {/* the project's sentence under the Mac or beside it (words.js writes it; the axis's live line says it) */}
+      <div ref={wordsEl} className="mac-home__words" aria-hidden="true" hidden />
       <Name ref={nameRef} hidden={moving} knobs={home.knobs.dot} />
-      <Axis ref={axis} knobs={home.axis} start={ret?.from.year ?? START_YEAR} disabled={moving || gated} onTravel={onTravel} />
+      {/* at the mouse, on the Mac, ready: what a click does (shown by .mac-home[data-over]) */}
+      {look.invite.label && (
+        <p ref={inviteLabel} className="mac-home__invite" aria-hidden="true">
+          <span className="mac-home__invite-key">↵</span>
+          <span>
+            Travel into <b>{camel(era.short)}</b>
+          </span>
+        </p>
+      )}
+      <Axis ref={axis} knobs={home.axis} start={ret?.from.year ?? START_YEAR} disabled={moving || gated} tapTravels={false} hint={HINT} onTravel={onTravel} />
       {/* `dark`: the slide's dark look (tailwind's darkMode is "selector"), whatever the phone's theme */}
       {lock && (
         <div ref={gate} className="hd-unlock dark">
           <Unlock key={round} onOpen={unlock} />
         </div>
       )}
+      {/* top right, every era: on <body>, out of the axis's reach (it takes every press in here for a drag) */}
+      {createPortal(<Menu hidden={moving || gated} current={era.path} onTravel={travelTo} />, document.body)}
       {children}
     </div>
   );

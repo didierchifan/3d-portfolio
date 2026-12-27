@@ -15,6 +15,10 @@ export const SCHEMA = {
     fov: { value: 60, min: 12, max: 60, step: 1, label: "lens (° fov)" },
     follow: { value: 1.5, min: 0, max: 15, step: 0.5, label: "turns to pointer (°)" },
     axisLabels: { value: false, label: "axis labels at the needle (off: the screen has them)" },
+    // desktop: the axis doesn't run behind the Mac; it stops short of it either side (mac.css), and a disk
+    // fades out as it comes to where the axis stops, so none ever goes behind the Mac (MacHome's rail)
+    cut: { value: 16, min: 0, max: 160, step: 1, label: "desktop: axis stops short of the Mac by (px)" },
+    cutFade: { value: 48, min: 0, max: 240, step: 2, label: "…fading out over (px)" },
   },
   body: {
     tint: { value: 1, min: 0, max: 1, step: 0.01, label: "field ink → plastic" },
@@ -49,6 +53,21 @@ export const SCHEMA = {
     sweep: { value: 480, min: 0, max: 1500, step: 10, label: "redraw sweep (ms)" },
     pageAfter: { value: 200, min: 200, max: 4000, step: 50, label: "page after card (ms)" },
   },
+  // The page's screenshot on the screen at rest, in a box of its own: cover-fitted into it, its corners
+  // rounded (screen.js drawPage). The box is the page's window (the part the dive turns into the
+  // viewport), or the display: then the lit area grows evenly until it covers the whole glass, its sides
+  // behind the bezel (mac.js), and the box is the glass. Padding and radius in the Mac's own pixels; the
+  // rest are shares of the padded box. Only at rest: the dive still resolves into the whole page, exact.
+  image: {
+    fit: { value: "the page's window", options: ["the page's window", "the display"], label: "fitted to (the display: the whole glass lights up)" },
+    padding: { value: 0, min: 0, max: 80, step: 1, label: "padding (Mac px)" },
+    around: { value: "the page's colour", options: ["the page's colour", "dark", "lit"], label: "around it" },
+    width: { value: 100, min: 10, max: 120, step: 0.5, label: "width (% of the box)" },
+    height: { value: 100, min: 10, max: 120, step: 0.5, label: "height (% of the box)" },
+    x: { value: 0, min: -50, max: 50, step: 0.5, label: "x (% of the box, 0 = centred, + right)" },
+    y: { value: 0, min: -50, max: 50, step: 0.5, label: "y (% of the box, 0 = centred, + down)" },
+    radius: { value: 0, min: 0, max: 80, step: 1, label: "border radius (Mac px)" },
+  },
   disk: {
     show: { value: true, label: "a disk on each era (for its dot)" },
     size: { value: 0.06, min: 0.03, max: 0.2, step: 0.002, label: "disk size on the axis (share of height)" },
@@ -56,31 +75,48 @@ export const SCHEMA = {
     behind: { value: 3, min: 0, max: 30, step: 0.5, label: "axis plane behind the Mac (cm)" },
     tone: { value: 0.72, min: 0.2, max: 1.4, step: 0.01, label: "plastic (dark → light)" },
     halo: { value: 1.4, min: 0, max: 8, step: 0.1, label: "clearing round it in flight (cm)" },
-    // going in: a hand brings it down beside the case and across the chin, flat and lined up, pushes it
-    // into the slot, and the drive takes the last of it
-    insertMode: { value: "the drive takes it", options: ["the drive takes it", "one glide"], label: "going in" },
-    insert: { value: 1300, min: 300, max: 3000, step: 50, label: "the hand brings it in (ms)" },
-    settle: { value: 0, min: 0, max: 1000, step: 10, label: "waits on its year before lifting off (ms)" },
+    // every disk goes in and comes out by one spot under the Mac, in front of it, where it stops, its year
+    // and name under it (on phones the axis has no text: this is where an era's name shows)
+    under: { value: 0.3, min: 0, max: 1.5, step: 0.05, label: "stops under the Mac, below its foot by (share of the disk)" },
+    label: { value: "going in and out", options: ["going in and out", "going in", "off"], label: "its year and name under it there" },
     arc: { value: 3, min: 0.5, max: 15, step: 0.5, label: "passes in front of the Mac by (cm)" },
+    // going in: from its year down beside the case and in under it; a stop; then up in front of the chin,
+    // flat and lined up, pushed into the slot, and the drive takes the last of it
+    insertMode: { value: "the drive takes it", options: ["the drive takes it", "one glide"], label: "going in" },
+    settle: { value: 0, min: 0, max: 1000, step: 10, label: "waits on its year before lifting off (ms)" },
+    come: { value: 1000, min: 300, max: 3000, step: 50, label: "from its year to under the Mac (ms)" },
+    rest: { value: 700, min: 0, max: 3000, step: 50, label: "stops there going in (ms)" },
+    rise: { value: 650, min: 200, max: 2000, step: 25, label: "up into the slot (ms)" },
     inject: { value: 0.3, min: 0.1, max: 0.6, step: 0.01, label: "the drive pulls in the last (share of the disk)" },
     injectMs: { value: 170, min: 60, max: 600, step: 10, label: "the drive's pull (ms)" },
     drop: { value: 2, min: 0, max: 6, step: 0.5, label: "and drops into place (mm)" },
     // coming out: the drive shoves it out and it sticks out of the slot, its end tipped down onto the lip
-    // (flat, seen from the front, it would be edge-on); a hand levels it, draws it out and sets it aside
-    // in front, on the side the new one doesn't use
+    // (flat, seen from the front, it would be edge-on); a hand levels it, draws it out and brings it down
+    // under the Mac, where it stops a moment
     ejectMode: { value: "pop, then lift", options: ["pop, then lift", "one glide"], label: "coming out" },
     pop: { value: 0.45, min: 0.15, max: 0.65, step: 0.01, label: "pops out (share of the disk)" },
     popMs: { value: 180, min: 60, max: 600, step: 10, label: "the pop (ms)" },
     tip: { value: 18, min: 0, max: 40, step: 1, label: "and tips onto the slot's lip (°)" },
     beat: { value: 350, min: 0, max: 1500, step: 25, label: "sticks out for (ms)" },
-    eject: { value: 750, min: 200, max: 3000, step: 50, label: "drawn out and set aside (ms)" },
-    waits: { value: "beside the slot", options: ["beside the slot", "at the axis's height"], label: "set aside" },
-    // back: once the new one is in, the axis glides and the old one rises onto its year as it slides out
-    pause: { value: 300, min: 0, max: 2000, step: 50, label: "once it's in, the axis waits (ms)" },
+    eject: { value: 750, min: 200, max: 3000, step: 50, label: "drawn out and down under the Mac (ms)" },
+    stay: { value: 400, min: 0, max: 2000, step: 25, label: "stops there coming out (ms)" },
+    // back: onto its year, which the axis slides out to meet it (the axis goes once the new disk has left
+    // its year)
     back: { value: 800, min: 300, max: 2500, step: 50, label: "back onto its year (ms)" },
     land: { value: 2.5, min: 0, max: 8, step: 0.5, label: "comes down onto it from (cm)" },
     overshoot: { value: 0.9, min: 0, max: 2.5, step: 0.05, label: "lands a hair past, then settles" },
+    // ← → pressed while a disk goes in wait their turn (MacHome): the next one waits this long once it's in
+    pause: { value: 300, min: 0, max: 2000, step: 50, label: "once it's in, the next press waits (ms)" },
     between: { value: "keeps the last", options: ["asks for a disk", "keeps the last"], label: "between disks, the screen" },
+  },
+  // Picking a project never travels: once its disk is in and everything is still, the Mac invites the
+  // trip. It leans toward the viewer a little (the dive's first step: a dive sets off from the lean), more
+  // with the pointer on it, where a label says what a click does (MacHome).
+  invite: {
+    rest: { value: 0.035, min: 0, max: 0.2, step: 0.005, label: "leans in, ready (share of the distance)" },
+    hover: { value: 0.09, min: 0, max: 0.3, step: 0.005, label: "…with the pointer on it" },
+    ease: { value: 520, min: 80, max: 2000, step: 10, label: "lean ease (ms)" },
+    label: { value: true, label: "label at the pointer" },
   },
   dive: {
     ms: { value: 2000, min: 800, max: 8000, step: 50, label: "dive (ms)" },
@@ -111,6 +147,33 @@ export const SCHEMA = {
     // back on the homepage from an era's page: the camera starts inside the screen, on the page left,
     // and pulls back out to the Mac at rest (back.js)
     out: { value: 2200, min: 0, max: 6000, step: 50, label: "home: out of the screen (ms, 0 = none)" },
+    // on a phone the Mac at rest is a desktop: its screen shows the era's page as a desktop shows it. The
+    // dive narrows it to the phone's window and it reflows, cell by cell, into the phone's layout, by the
+    // resolve at the latest ("phone": the phone's layout all along, in a strip down the screen)
+    phone: { value: "desktop, then phone", options: ["desktop, then phone", "phone"], label: "phone: the screen shows" },
+    narrowFrom: { value: 0.1, min: 0, max: 0.75, step: 0.01, label: "phone: narrows to its layout from" },
+    narrowTo: { value: 0.5, min: 0.05, max: 0.8, step: 0.01, label: "…to (dive progress)" },
+  },
+  // The project's sentence while its disk is in (words.js; the copy is ABOUT in home/Axis.jsx). Where it
+  // shows: the disk's Read Me on the screen, opened first, then the page; captions over the page; under
+  // the disk's name under the Mac; or a museum label beside it. How it comes: line 21's caption styles.
+  words: {
+    mode: { value: "read me", options: ["read me", "captions", "under the Mac", "museum label", "off"], label: "where it shows" },
+    style: { value: "paint-on", options: ["paint-on", "pop-on", "roll-up"], label: "how it comes" },
+    size: { value: 12, min: 11, max: 20, step: 0.5, label: "text size on screen (px)" },
+    weight: { value: 500, min: 400, max: 700, step: 100, label: "weight" },
+    cps: { value: 24, min: 6, max: 80, step: 1, label: "letters a second" },
+    delay: { value: 500, min: 0, max: 3000, step: 50, label: "once the disk is in, it waits (ms)" },
+    hold: { value: 2500, min: 500, max: 8000, step: 100, label: "stays once all of it shows (ms)" },
+    every: { value: 0, min: 0, max: 60, step: 1, label: "screen: comes back every (s, 0 = once)" },
+    caret: { value: 530, min: 0, max: 1200, step: 10, label: "insertion point blinks every (ms, 0 = none)" },
+    align: { value: "document", options: ["document", "centred"], label: "screen: laid out as" },
+    margin: { value: 0.09, min: 0.04, max: 0.2, step: 0.01, label: "screen: margin (share of its width)" },
+    rows: { value: 2, min: 1, max: 4, step: 1, label: "captions: rows at a time" },
+    edge: { value: 0, min: 0, max: 3, step: 1, label: "captions: ring round the letters (px, 0 = they only flip)" },
+    gap: { value: 12, min: 0, max: 60, step: 1, label: "museum label: off the Mac by (px)" },
+    side: { value: "right", options: ["right", "left"], label: "museum label: on the" },
+    width: { value: 200, min: 140, max: 320, step: 5, label: "labels: rows at most (px)" },
   },
   // Not live yet (busy.js): late in the dive the screen is the page, but a picture of it until the page has
   // drawn. Meanwhile the pointer is the 1984 Mac's watch (a tap on a phone shows it where it lands), and a

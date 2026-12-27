@@ -26,8 +26,10 @@ const SHOTS = {
   "/building-websites": { wide: presentShot.src, narrow: presentMobileShot.src },
 };
 
+/** A viewport narrower than this for its height shows the phone's layout. */
+export const NARROW = 0.8;
 /** A tall viewport takes the phone's screenshot. */
-export const isNarrow = () => window.innerWidth / window.innerHeight < 0.8;
+export const isNarrow = () => window.innerWidth / window.innerHeight < NARROW;
 
 const cache = new Map();
 

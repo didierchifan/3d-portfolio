@@ -100,7 +100,7 @@
   background: repeating-linear-gradient(to right, currentColor 0 1px, transparent 1px calc(var(--hd-ppy) / 4));
 }
 
-/* each year: a tick hanging from the line, and (unless an era owns it) its number below */
+/* each era: a tick hanging from the line. Eras sit one step apart; a year without one takes no room */
 .hd-axis__year {
   position: absolute;
   top: 50%;

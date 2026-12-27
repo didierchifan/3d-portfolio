@@ -92,10 +92,14 @@ uniform float uSweep;               // 0..1: how far down the new picture has be
 uniform vec3  uPhosphor, uGlass, uOutside;
 uniform float uGlowAmt, uCurve, uCorner, uGlare, uScan;
 uniform vec4  uWindow;              // the match window, texture space: x, y (top left), w, h
+uniform vec2  uRaster;              // the lit area's half size on the glass (cm): RASTER, or grown to cover the glass
 uniform float uFlat;                // 0..1: the glass flattening as the camera arrives
 uniform float uResolve;             // 0..1: the tube becoming the page
 uniform int   uResolveStyle;        // 0 bayer, 1 sweep, 2 fade
 uniform float uLive;                // 1: the page itself lies under the canvas (live.js): resolved, the screen clears
+uniform sampler2D uBitsM, uGlowM;   // a phone's: the page as the window will show it (its layout, in the match window)
+uniform float uBox;                 // raster px: half the width of the page at rest, narrowing to the window's
+uniform float uReflow;              // 0..1: the page at rest giving way, cell by cell, to the window's layout
 uniform int   uLogo;                // 0 none, 1 the rainbow apple, 2 in the field's ink
 
 #define MAX_DISKS ${MAX_DISKS}
@@ -367,6 +371,15 @@ float bayer8(vec2 c) {
   return (float(v) + 0.5) / 64.0;
 }
 
+// The Mac's grey desktop at raster px p: a pixel lit where its column and row add up odd, box-filtered over
+// the fragment's footprint (Quílez's filtered checker), so it stays crisp up close and turns an even grey,
+// not moiré, once its pixels are smaller than the screen's.
+float deskAt(vec2 p) {
+  vec2 w = max(abs(dFdx(p)), abs(dFdy(p))) + 0.01;
+  vec2 i = 2.0 * (abs(fract((p - 0.5 * w) * 0.5) - 0.5) - abs(fract((p + 0.5 * w) * 0.5) - 0.5)) / w;
+  return 0.5 - 0.5 * i.x * i.y;
+}
+
 // inside the dot's shape? f runs -0.5..0.5 across the dot, y up
 bool inShape(vec2 f) {
   if (uShape == 1) return length(f) < 0.5;
@@ -380,7 +393,7 @@ bool inShape(vec2 f) {
 vec4 tube(vec3 rd, vec2 cell) {
   float tg = rd.z < -1e-4 ? (ZG - uCamPos.z) / rd.z : 1e4;
   vec2 g = (uCamPos + rd * tg).xy - SC;      // cm from the screen's centre
-  vec2 sp = g / RASTER;                      // -1..1 across the raster
+  vec2 sp = g / uRaster;                     // -1..1 across the raster
   float k = uCurve * (1.0 - uFlat);
   vec2 sd = sp * (1.0 + k * dot(sp, sp));    // the bulge of the tube
   vec2 uv = sd * 0.5 + 0.5;                  // y up
@@ -388,12 +401,21 @@ vec4 tube(vec3 rd, vec2 cell) {
   vec2 cuv = clamp(tuv, 0.0, 1.0);
 
   float corner = max(uCorner * (1.0 - uFlat), 1e-3);
-  float edge = sdRoundRect(sd * RASTER, RASTER, corner);   // cm, > 0 outside the raster
+  float edge = sdRoundRect(sd * uRaster, uRaster, corner); // cm, > 0 outside the raster
 
   // the two pictures, split at the sweep's front (both read, then chosen: no derivatives in branches)
   float rowNew = step(cuv.y, uSweep);
   float lit = mix(texture(uBitsA, cuv).r, texture(uBitsB, cuv).r, rowNew);
   float glow = mix(texture(uGlowA, cuv).r, texture(uGlowB, cuv).r, rowNew);
+  // a phone's dive: the desktop's page reflows, cell by cell, into the phone's layout, as its window
+  // narrows to the phone's over the Mac's grey desktop (every other pixel lit)
+  vec2 macPx = floor(cuv * vec2(512.0, 342.0));
+  float off = abs(macPx.x + 0.5 - 256.0);
+  float reflowed = step(bayer8(macPx) * 0.999 + 0.0005, uReflow);
+  float desk = deskAt(tuv * vec2(512.0, 342.0));
+  float onDesk = step(uBox, off);
+  lit = mix(mix(lit, texture(uBitsM, cuv).r, reflowed), desk, onDesk);
+  glow = mix(mix(glow, texture(uGlowM, cuv).r, reflowed), 0.5, onDesk);
   float sweeping = step(0.001, uSweep) * step(uSweep, 0.999);
   float beam = sweeping * exp(-abs(cuv.y - uSweep) * 140.0);
 
@@ -404,13 +426,13 @@ vec4 tube(vec3 rd, vec2 cell) {
   crt *= 1.0 - scan * (0.5 - 0.5 * cos(6.2831853 * rowPx));
 
   // the resolve: the tube becomes the page
-  vec2 macPx = floor(cuv * vec2(512.0, 342.0));
   float r = uResolve;
   if (uResolveStyle == 0) r = step(bayer8(macPx) * 0.999 + 0.0005, uResolve);
   else if (uResolveStyle == 1) r = step(cuv.y, uResolve);
   vec2 suv = (tuv - uWindow.xy) / uWindow.zw;
   vec3 page = texture(uSource, clamp(suv, 0.0, 1.0)).rgb;
   float inWindow = step(0.0, suv.x) * step(suv.x, 1.0) * step(0.0, suv.y) * step(suv.y, 1.0);
+  r *= max(inWindow, step(255.75, uBox)); // a phone's desktop beside the window stays the Mac's
   page = mix(uOutside, page, inWindow);
   vec3 inside = mix(crt, page, r);
 

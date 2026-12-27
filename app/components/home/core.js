@@ -38,8 +38,8 @@ uniform float uLevel;       // ambient field brightness
 uniform float uSnap;        // 1 = fields sampled per 8x8 cell (Codrops' blocky look), 0 = per dot
 uniform vec3  uSeedOff;     // where the seed moves the noise
 
-// the clearings under the texts that float on the field (the how-to line, the name)
-#define BOXES 2
+// the clearings under the texts that float on the field (the how-to line, the name, the Mac's project label)
+#define BOXES 3
 uniform float uHint;          // 0..1 how present they are (they fade with the axis during a trip)
 uniform vec4  uBoxes[BOXES];  // their boxes on screen: centre xy, half size zw (centred CSS px, y up; z 0 = none)
 uniform float uHintSoft;      // their feather, CSS px
@@ -383,7 +383,7 @@ export function createDither({ canvas, variant, look, params, knobs, travel, onF
     uLevel: f(-0.65),
     uSnap: f(1),
     uSeedOff: f(new THREE.Vector3()),
-    uHint: f(0), uBoxes: f([new THREE.Vector4(), new THREE.Vector4()]), uHintSoft: f(CLEARING.feather),
+    uHint: f(0), uBoxes: f([new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4()]), uHintSoft: f(CLEARING.feather),
     uClearLevel: f(CLEARING.level), uClearCalm: f(CLEARING.calm),
     uCam: f(900),
     uF: f(900),

@@ -13,28 +13,48 @@ export const RASTER = { w: 512, h: 342 };
 export const GLOW = { w: 128, h: 86 };
 
 /** The raster's share that becomes the viewport at the match: texture space (y down), cover-fit. */
-export function matchWindow(aspect) {
-  const ra = RASTER.w / RASTER.h;
-  const w = aspect >= ra ? 1 : aspect / ra;
-  const h = aspect >= ra ? ra / aspect : 1;
+export function matchWindow(aspect, share = [1, 1]) {
+  // `share`: the middle part of the raster the window may use (all of it, unless the lit area has grown
+  // past the glass: mac.js view)
+  const ra = (RASTER.w * share[0]) / (RASTER.h * share[1]);
+  const w = (aspect >= ra ? 1 : aspect / ra) * share[0];
+  const h = (aspect >= ra ? ra / aspect : 1) * share[1];
   return { x: (1 - w) / 2, y: (1 - h) / 2, w, h };
 }
 
+/**
+ * How the raster sits on the glass (mac.js view): `glass`, the middle part of it on the glass (the
+ * display); `match`, the part the match window may use (kept clear of the glass's round corners).
+ */
+export const WHOLE_RASTER = { glass: [1, 1], match: [1, 1] };
+/** A middle part of the raster, `share` of it each way, in its pixels. */
+const middle = (share, w, h) => ({ x: ((1 - share[0]) * w) / 2, y: ((1 - share[1]) * h) / 2, w: share[0] * w, h: share[1] * h });
+
 // ---------- the site's faces, for the canvas ----------
 
-/** next/font's family names: Archivo (the time travel's display face, with its width axis) and Inter. */
+/**
+ * next/font's family names: Archivo (the time travel's display face, with its width axis), Inter, and
+ * JetBrains Mono (the homepage's face, set on .mac-home: the project's sentence on the screen is in it).
+ */
 export function siteFonts() {
   const html = getComputedStyle(document.documentElement);
   const body = getComputedStyle(document.body);
+  const home = document.querySelector(".mac-home");
+  const homeStyle = home ? getComputedStyle(home) : html;
   return {
     display: html.getPropertyValue("--font-archivo").trim() || "Archivo, system-ui, sans-serif",
     text: body.getPropertyValue("--font-inter").trim() || html.getPropertyValue("--font-inter").trim() || "Inter, system-ui, sans-serif",
+    mono: homeStyle.getPropertyValue("--font-jetbrains-mono").trim() || "'JetBrains Mono', ui-monospace, monospace",
   };
 }
 
 export function loadFonts(fonts) {
   if (!document.fonts?.load) return Promise.resolve();
-  return Promise.all([document.fonts.load(`800 100px ${fonts.display}`), document.fonts.load(`600 40px ${fonts.text}`)]).catch(() => {});
+  return Promise.all([
+    document.fonts.load(`800 100px ${fonts.display}`),
+    document.fonts.load(`600 40px ${fonts.text}`),
+    document.fonts.load(`500 40px ${fonts.mono}`),
+  ]).catch(() => {});
 }
 
 function setFont(ctx, font, stretch = "normal") {
@@ -106,15 +126,32 @@ function drawCard(ctx, box, era, fg, fonts, look) {
   lines.forEach((line, i) => ctx.fillText(line, cx, top + size * 0.74 + titleSize * 0.9 + lead * (i + 0.8)));
 }
 
-/** The page: its screenshot, cover-fitted into the box. */
-function drawPage(ctx, box, image) {
-  const { x, y, w, h } = box;
+/**
+ * The page: its screenshot, cover-fitted into the box. `frame` (look.image: padding and radius in px;
+ * width, height, x, y in % of the padded box): into that part of the box instead, its corners rounded,
+ * on whole pixels.
+ */
+function drawPage(ctx, box, image, frame) {
+  let { x, y, w, h } = box;
+  let r = 0;
+  if (frame) {
+    const p = Math.min(frame.padding, box.w / 2 - 1, box.h / 2 - 1);
+    const pad = { x: box.x + p, y: box.y + p, w: box.w - 2 * p, h: box.h - 2 * p };
+    const fw = (pad.w * frame.width) / 100;
+    const fh = (pad.h * frame.height) / 100;
+    x = Math.round(pad.x + (pad.w - fw) / 2 + (pad.w * frame.x) / 100);
+    y = Math.round(pad.y + (pad.h - fh) / 2 + (pad.h * frame.y) / 100);
+    w = Math.round(fw);
+    h = Math.round(fh);
+    r = Math.min(frame.radius, w / 2, h / 2);
+  }
   const scale = Math.max(w / image.naturalWidth, h / image.naturalHeight);
   const iw = image.naturalWidth * scale;
   const ih = image.naturalHeight * scale;
   ctx.save();
   ctx.beginPath();
-  ctx.rect(x, y, w, h);
+  if (r > 0 && ctx.roundRect) ctx.roundRect(x, y, w, h, r);
+  else ctx.rect(x, y, w, h);
   ctx.clip();
   ctx.drawImage(image, x + (w - iw) / 2, y + (h - ih) / 2, iw, ih);
   ctx.restore();
@@ -166,11 +203,14 @@ function paintEmpty(ctx, w, h, box, blink, fonts) {
   }
 }
 
-/** Paint `content` ({ era, mode: "card" | "page", shot }) into a canvas of size w × h, laid out in `box`. */
+/**
+ * Paint `content` ({ era, mode: "card" | "page", shot, frame?, frameBox? }) into a canvas of size w × h,
+ * laid out in `box` (the screenshot framed in `frameBox`, if given).
+ */
 function paint(ctx, w, h, box, content, colors, fonts, look) {
   ctx.fillStyle = colors.bg;
   ctx.fillRect(0, 0, w, h);
-  if (content.mode === "page" && content.shot) drawPage(ctx, box, content.shot);
+  if (content.mode === "page" && content.shot) drawPage(ctx, content.frameBox ?? box, content.shot, content.frame);
   else drawCard(ctx, box, content.era, colors.fg, fonts, look);
 }
 
@@ -248,17 +288,25 @@ function stampWatch(bits, w, h, box, u = Math.max(2, Math.round(Math.min(box.w, 
 
 let rasterCanvas = null;
 
-/** The tube's picture: `content` at 512 × 342, one bit (255 lit, 0 dark); `content.watch`, the watch over it. */
-export function renderBits(content, look, fonts, aspect) {
+/**
+ * The tube's picture: `content` at 512 × 342, one bit (255 lit, 0 dark); `content.watch`, the watch over
+ * it; `content.frame` (look.image), the screenshot framed in the page's window or on the display.
+ * `view`: how the raster sits on the glass (WHOLE_RASTER).
+ */
+export function renderBits(content, look, fonts, aspect, view = WHOLE_RASTER) {
   const { w, h } = RASTER;
   rasterCanvas ??= Object.assign(document.createElement("canvas"), { width: w, height: h });
   const ctx = rasterCanvas.getContext("2d", { willReadFrequently: true });
-  const win = matchWindow(aspect);
+  const win = matchWindow(aspect, view.match);
   const box = { x: win.x * w, y: win.y * h, w: win.w * w, h: win.h * h };
   if (content.mode === "empty") paintEmpty(ctx, w, h, box, content.blink, fonts);
   else {
     const colors = content.mode === "page" ? { bg: pageColors(content.era).bg, fg: "#000" } : bitColors(content.era, look.polarity);
-    paint(ctx, w, h, box, content, colors, fonts, look);
+    const frame = content.mode === "page" && content.shot ? content.frame : null;
+    if (frame?.around === "dark") colors.bg = "#000";
+    else if (frame?.around === "lit") colors.bg = "#fff";
+    const frameBox = frame?.fit === "the display" ? middle(view.glass, w, h) : box;
+    paint(ctx, w, h, box, { ...content, frameBox }, colors, fonts, look);
   }
   const rgba = ctx.getImageData(0, 0, w, h).data;
   const lum = new Float32Array(w * h);
@@ -275,9 +323,9 @@ export function renderBits(content, look, fonts, aspect) {
 }
 
 /** The watch over a picture renderBits made (for a screen of this aspect), in place. */
-export function watchOver(bits, aspect) {
+export function watchOver(bits, aspect, view = WHOLE_RASTER) {
   const { w, h } = RASTER;
-  const win = matchWindow(aspect);
+  const win = matchWindow(aspect, view.match);
   stampWatch(bits, w, h, { x: win.x * w, y: win.y * h, w: win.w * w, h: win.h * h });
 }
 
@@ -324,6 +372,122 @@ export function renderGlow(bits) {
     [a, b] = [b, a];
   }
   return Uint8Array.from(a, (v) => Math.round(v));
+}
+
+// ---------- words (words.js): the project's sentence, in whole pixels ----------
+
+/** Line height, a share of the text's size: on the screen and under the Mac alike. */
+export const LEAD = 1.3;
+
+let wordsCanvas = null;
+
+/**
+ * The words' letters as a mask the raster's size (1 where a letter is), and each row's band of the raster.
+ * Drawn in JetBrains Mono at their size on screen times `scale` (raster px a CSS px), then thresholded: one bit,
+ * whole pixels, never dithered (the dither is for pictures). The Read Me ("page") sits top left, as a
+ * document does, or centred; captions ("over") sit on the bottom rows.
+ * spec: { kind, slots, lines: [{ slot, text, shown }], caret: { slot, at, text } | null, size, weight, align, margin }
+ * `share`: the raster's middle share across that is on the glass (mac.js glassShare; less than 1 once the
+ * lit area has grown past it): the margin is a share of that, from its edge (words.js holds() alike).
+ */
+export function wordsMask(spec, scale, fonts, share = 1) {
+  const { w, h } = RASTER;
+  wordsCanvas ??= Object.assign(document.createElement("canvas"), { width: w, height: h });
+  const ctx = wordsCanvas.getContext("2d", { willReadFrequently: true });
+  ctx.fillStyle = "#000";
+  ctx.fillRect(0, 0, w, h);
+  const size = spec.size * scale;
+  const lead = Math.round(size * LEAD);
+  const m = Math.round(spec.margin * w * share);
+  const left = Math.round(((1 - share) * w) / 2) + m;
+  setFont(ctx, `${spec.weight} ${size}px ${fonts.mono}`);
+  ctx.textAlign = "left";
+  ctx.textBaseline = "top";
+  const centred = spec.align === "centred";
+  const block = spec.slots * lead;
+  const top0 = spec.kind === "over" ? h - m - block : centred ? Math.round((h - block) / 2) : m;
+  // a row keeps its place as it's written: centred on all of it, not on what shows yet
+  const xOf = (text) => (centred ? Math.round((w - ctx.measureText(text).width) / 2) : left);
+  const topOf = (slot) => top0 + slot * lead + Math.round((lead - size) / 2);
+  ctx.fillStyle = "#fff";
+  for (const line of spec.lines) if (line.shown > 0) ctx.fillText(line.text.slice(0, line.shown), xOf(line.text), topOf(line.slot));
+  const c = spec.caret;
+  if (c) {
+    // the insertion point: a CSS px wide, the line's height
+    const x = c.text ? xOf(c.text) + ctx.measureText(c.text.slice(0, c.at)).width : centred ? w / 2 : left;
+    ctx.fillRect(Math.round(x), Math.round(topOf(c.slot) + 0.12 * size), Math.max(1, Math.round(scale)), Math.round(1.05 * size));
+  }
+  const rgba = ctx.getImageData(0, 0, w, h).data;
+  const mask = new Uint8Array(w * h);
+  for (let i = 0; i < w * h; i++) mask[i] = rgba[i * 4] >= 128 ? 1 : 0;
+  const bands = Array.from({ length: spec.slots }, (_, s) => [Math.max(0, top0 + s * lead), Math.min(h, top0 + (s + 1) * lead)]);
+  return { mask, bands };
+}
+
+/** The disk's Read Me: the page in the screen's polarity (bitColors), the letters in its ink. */
+export function readMeBits(mask, era, polarity) {
+  const { bg, fg } = bitColors(era, polarity);
+  const [b, f] = [bg === "#fff" ? 255 : 0, fg === "#fff" ? 255 : 0];
+  return Uint8Array.from(mask, (v) => (v ? f : b));
+}
+
+/** The mask grown by `r` px each way (a square), for the ring round the letters. */
+function grow(mask, w, h, r) {
+  const a = new Uint8Array(w * h);
+  const out = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      let v = 0;
+      for (let d = -r; d <= r && !v; d++) {
+        const sx = x + d;
+        if (sx >= 0 && sx < w) v = mask[y * w + sx];
+      }
+      a[y * w + x] = v;
+    }
+  }
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      let v = 0;
+      for (let d = -r; d <= r && !v; d++) {
+        const sy = y + d;
+        if (sy >= 0 && sy < h) v = a[sy * w + x];
+      }
+      out[y * w + x] = v;
+    }
+  }
+  return out;
+}
+
+/**
+ * Letters over a picture: each flips the pixel under it (QuickDraw's srcXor), so they read on black and
+ * on white without a box. `edge` > 0: a ring that many px wide round them, in the colour most of the
+ * picture under that row has, the letters in the other (a dithered grey flips into the same grey).
+ */
+export function flipOver(bits, { mask, bands }, edge) {
+  const { w, h } = RASTER;
+  const out = bits.slice();
+  if (!(edge > 0)) {
+    for (let i = 0; i < w * h; i++) if (mask[i]) out[i] ^= 255;
+    return out;
+  }
+  const grown = grow(mask, w, h, edge);
+  for (const [b0, b1] of bands) {
+    const y0 = Math.max(0, b0 - edge);
+    const y1 = Math.min(h, b1 + edge);
+    let lit = 0;
+    let n = 0;
+    for (let i = y0 * w; i < y1 * w; i++) {
+      if (!grown[i]) continue;
+      lit += bits[i] > 127 ? 1 : 0;
+      n++;
+    }
+    const ink = lit * 2 > n ? 0 : 255;
+    for (let i = y0 * w; i < y1 * w; i++) {
+      if (mask[i]) out[i] = ink;
+      else if (grown[i]) out[i] = 255 - ink;
+    }
+  }
+  return out;
 }
 
 /** The page at the viewport's resolution, for the resolve: the same layout, in its own colours. */
