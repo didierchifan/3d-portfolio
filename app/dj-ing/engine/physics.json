@@ -1,0 +1,32 @@
+{
+  "motor": {
+    "startTime": 0.7,
+    "brakeTime": 0.7,
+    "coastTime": 14,
+    "servoTime": 0.05
+  },
+  "slipmat": {
+    "catchTime": 0.15,
+    "recordInertia": 0.03
+  },
+  "hand": {
+    "holdTime": 0.02,
+    "follow": 0.008,
+    "jitter": 0.012,
+    "smooth": 0.003,
+    "maxSpeed": 6
+  },
+  "nudge": {
+    "max": 0.04,
+    "keyStart": 0.25,
+    "keyRamp": 0.4,
+    "edgeTravel": 0.45
+  },
+  "surface": {
+    "enabled": 1,
+    "hissDb": -64,
+    "crackle": 1.5,
+    "popDb": -36,
+    "dropDb": -26
+  }
+}

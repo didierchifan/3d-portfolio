@@ -1,0 +1,485 @@
+/*
+ * The WARM4's HTML panel: the 3D mixer's keyboard and screen-reader twin in the booth (.booth-panel), and
+ * the mixer itself on the engine bench (/lab/dj). Plain controls on a black panel.
+ */
+
+.booth-panel button,
+.booth-panel select {
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid #353431;
+  border-radius: 6px;
+  background: #1d1d1c;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
+
+.booth-panel button:hover:not(:disabled) {
+  border-color: #55534e;
+}
+
+.booth-panel button:active:not(:disabled) {
+  background: #2a2a28;
+}
+
+.booth-panel button[aria-pressed="true"] {
+  background: #e8e6e1;
+  border-color: #e8e6e1;
+  color: #121212;
+}
+
+.booth-panel button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.booth-panel :focus-visible {
+  outline: 2px solid #f97316;
+  outline-offset: 2px;
+}
+
+.mx-num {
+  font-variant-numeric: tabular-nums;
+}
+
+.mx-hint {
+  color: #8d8a84;
+}
+
+/* the WARM4: a black panel, aluminium knobs with dark knurled skirts, LED meters */
+.mx {
+  display: grid;
+  gap: 10px;
+  padding: 12px 12px 10px;
+  border: 1px solid #2a2927;
+  border-radius: 10px;
+  background: #0c0c0c;
+}
+
+.mx-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+/*
+ * The panel's grid, as on the WARM4: four channel strips on top; under them the isolator, then the channel
+ * volumes; the master and output columns run the full height on the right (subgrid rows, so the
+ * subharmonic box and SOURCE / VOLUME line up with the isolator).
+ */
+.mx-body {
+  display: grid;
+  grid-template-columns: repeat(4, 80px) 92px 70px;
+  grid-template-rows: auto auto auto;
+  gap: 6px;
+  align-items: start;
+}
+
+.mx-ch,
+.mx-column {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 8px;
+}
+
+.mx-ch {
+  grid-row: 1;
+  padding-right: 6px;
+  border-right: 1px solid #1f1f1e;
+}
+
+.mx-master,
+.mx-out {
+  display: grid;
+  grid-row: 1 / 4;
+  grid-template-rows: subgrid;
+  justify-items: center;
+}
+
+.mx-master {
+  grid-column: 5;
+}
+
+.mx-out {
+  grid-column: 6;
+  padding-left: 6px;
+  border-left: 1px solid #1f1f1e;
+}
+
+.mx-master > .mx-sub,
+.mx-column--phones {
+  grid-row: 2;
+  align-self: center;
+}
+
+.mx-column--phones {
+  padding-top: 8px;
+  border-top: 1px solid #1f1f1e;
+}
+
+/* the headphone jack, at the front of the output column */
+.mx-jack {
+  grid-row: 3;
+  align-self: center;
+  width: 18px;
+  height: 18px;
+  border: 3px solid #2e2e2d;
+  border-radius: 50%;
+  background: radial-gradient(circle, #050505 0 40%, #3a3a39 45% 60%, #161615 65%);
+}
+
+.mx-ch__head {
+  display: grid;
+  justify-items: center;
+  line-height: 1.2;
+}
+
+.mx-ch__head strong {
+  font-size: 15px;
+}
+
+.mx-ch__head span {
+  color: #8d8a84;
+  font-size: 10px;
+}
+
+.mx-ch__eq {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.mx-ch__tone {
+  display: grid;
+  gap: 2px;
+}
+
+.mx-ch__fx {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.mx-switch {
+  display: flex;
+}
+
+.mx .mx-switch button {
+  min-height: 22px;
+  margin-left: -1px;
+  padding: 0 3px;
+  border-radius: 0;
+  font-size: 8px;
+  letter-spacing: 0.04em;
+}
+
+.mx .mx-switch button:first-child {
+  margin-left: 0;
+  border-radius: 4px 0 0 4px;
+}
+
+.mx .mx-switch button:last-child {
+  border-radius: 0 4px 4px 0;
+}
+
+/* the HOUSE / MIX / BOOTH meter switch, stacked */
+.mx-switch--stack {
+  flex-direction: column;
+  width: 64px;
+}
+
+.mx .mx-switch--stack button {
+  margin: -1px 0 0;
+}
+
+.mx .mx-switch--stack button:first-child {
+  margin: 0;
+  border-radius: 4px 4px 0 0;
+}
+
+.mx .mx-switch--stack button:last-child {
+  border-radius: 0 0 4px 4px;
+}
+
+.mx-knob {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  width: max-content;
+  min-width: 44px;
+}
+
+.mx-knob__dial {
+  --size: 36px;
+  position: relative;
+  width: var(--size);
+  height: var(--size);
+  border-radius: 50%;
+  cursor: ns-resize;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.mx-knob--s .mx-knob__dial {
+  --size: 28px;
+}
+
+.mx-knob--l .mx-knob__dial {
+  --size: 50px;
+}
+
+/* a hit area bigger than the knob */
+.mx-knob__dial::before {
+  content: "";
+  position: absolute;
+  inset: -7px;
+  border-radius: 50%;
+}
+
+.mx-knob__cap {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, #e2e0db 0 34%, #bdbbb6 52%, transparent 53%),
+    repeating-conic-gradient(#2e2e2d 0 5deg, #161615 5deg 10deg);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.8);
+  pointer-events: none;
+}
+
+.mx-knob__cap::after {
+  content: "";
+  position: absolute;
+  top: 25%;
+  left: 50%;
+  width: 2px;
+  height: 26%;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: #111;
+}
+
+.mx-knob__label {
+  color: #b9b6b0;
+  font-size: 9px;
+  letter-spacing: 0.05em;
+}
+
+.mx-knob__value {
+  min-height: 1.2em;
+  color: #8d8a84;
+  font-size: 9px;
+  white-space: nowrap;
+}
+
+.mx-knob--dim {
+  opacity: 0.45;
+}
+
+.mx-leds {
+  display: flex;
+  gap: 3px;
+}
+
+.mx-leds__column,
+.mx-leds__ticks {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 2px;
+  padding-top: 4px;
+}
+
+.mx-led {
+  display: block;
+  width: 8px;
+  height: 6px;
+  border-radius: 1px;
+  background: #1d1d1c;
+}
+
+.mx-led[data-on="1"][data-tone="green"] {
+  background: #5be37a;
+  box-shadow: 0 0 4px rgb(91 227 122 / 0.6);
+}
+
+.mx-led[data-on="1"][data-tone="amber"] {
+  background: #f5b83d;
+  box-shadow: 0 0 4px rgb(245 184 61 / 0.6);
+}
+
+.mx-led[data-on="1"][data-tone="red"] {
+  background: #ff5a4a;
+  box-shadow: 0 0 4px rgb(255 90 74 / 0.6);
+}
+
+.mx-leds__ticks span {
+  height: 6px;
+  color: #77746e;
+  font-size: 7px;
+  font-variant-numeric: tabular-nums;
+  line-height: 6px;
+}
+
+.mx .mx-button {
+  min-height: 24px;
+  padding: 0 9px;
+  border-radius: 12px;
+  font-size: 10px;
+  letter-spacing: 0.05em;
+}
+
+.mx .mx-button--led[aria-pressed="true"] {
+  background: #1d1d1c;
+  border-color: #f97316;
+  color: #f97316;
+  box-shadow: 0 0 6px rgb(249 115 22 / 0.45);
+}
+
+.mx .mx-button--dim,
+.mx .mx-toggle {
+  opacity: 0.5;
+}
+
+.mx .mx-toggle,
+.mx .mx-toggle[aria-pressed="true"] {
+  min-height: 22px;
+  padding: 0 4px;
+  background: #1d1d1c;
+  border-color: #353431;
+  color: inherit;
+  font-size: 9px;
+}
+
+.mx-main-meter {
+  display: flex;
+  gap: 3px;
+}
+
+.mx-sub {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 6px 4px;
+  border: 1px solid #262625;
+  border-radius: 6px;
+}
+
+.mx-sub__leds {
+  display: flex;
+  gap: 4px;
+}
+
+.mx-sub__leds .mx-led {
+  width: 6px;
+  border-radius: 50%;
+}
+
+/*
+ * The isolator spans the four channels. Eight equal columns put BASS, MID and HIGH on the channel
+ * boundaries (25%, 50%, 75%) and ON over channel 4; the crossover curves run between them.
+ */
+.mx-iso {
+  position: relative;
+  display: grid;
+  grid-column: 1 / 5;
+  grid-row: 2;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  grid-template-rows: 14px 18px auto;
+  align-items: center;
+  padding: 8px 0 6px;
+  border-block: 1px solid #1f1f1e;
+}
+
+.mx-iso__title {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  justify-self: center;
+  color: #b9b6b0;
+  font-size: 9px;
+  letter-spacing: 0.1em;
+}
+
+.mx-iso__brand {
+  grid-column: 1;
+  grid-row: 2 / 4;
+  justify-self: start;
+  color: #b9b6b0;
+  font-size: 15px;
+  font-weight: 300;
+  letter-spacing: 0.04em;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+}
+
+.mx-iso__mark {
+  position: absolute;
+  top: 25px;
+  color: #8d8a84;
+  font-size: 7px;
+  letter-spacing: 0.04em;
+  transform: translateX(-50%);
+}
+
+.mx-iso__curves {
+  position: absolute;
+  top: 34px;
+  left: 0;
+  width: 100%;
+  height: 52px;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.mx-iso__curves path {
+  fill: none;
+  stroke: #4a4946;
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
+}
+
+.mx-iso__knob {
+  position: relative;
+  grid-row: 3;
+  justify-self: center;
+}
+
+.mx-iso__knob--bass {
+  grid-column: 2 / 4;
+}
+
+.mx-iso__knob--mid {
+  grid-column: 4 / 6;
+}
+
+.mx-iso__knob--high {
+  grid-column: 6 / 8;
+}
+
+.mx-iso__on {
+  grid-column: 8;
+  grid-row: 3;
+  justify-self: center;
+  align-self: start;
+  margin-top: 8px;
+}
+
+.mx-volumes {
+  display: grid;
+  grid-column: 1 / 5;
+  grid-row: 3;
+  grid-template-columns: repeat(4, 80px);
+  gap: 6px;
+  justify-items: center;
+}
+
+.mx-foot {
+  color: #8d8a84;
+  font-size: 11px;
+}

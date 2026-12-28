@@ -1,0 +1,6 @@
+/* /dj-ing: the booth's dark room, edge to edge (under the time axis too), from the first paint. */
+.dj-page {
+  position: fixed;
+  inset: 0;
+  background: #0d0d0e;
+}

@@ -1,0 +1,50 @@
+[
+  {
+    "id": "kiln",
+    "title": "Kiln",
+    "artist": "Placeholder",
+    "audioSrc": "/dj/records/kiln.m4a",
+    "peaksSrc": "/dj/records/kiln.peaks.bin",
+    "bpm": 126,
+    "firstDownbeatSec": 0.2,
+    "rpm": 33,
+    "labelColor": "#e4572e",
+    "credit": "Original placeholder, synthesised by scripts/dj/generate-tracks.ts"
+  },
+  {
+    "id": "concrete-bloom",
+    "title": "Concrete Bloom",
+    "artist": "Placeholder",
+    "audioSrc": "/dj/records/concrete-bloom.m4a",
+    "peaksSrc": "/dj/records/concrete-bloom.peaks.bin",
+    "bpm": 130,
+    "firstDownbeatSec": 0.2,
+    "rpm": 33,
+    "labelColor": "#3a86c8",
+    "credit": "Original placeholder, synthesised by scripts/dj/generate-tracks.ts"
+  },
+  {
+    "id": "wire-garden",
+    "title": "Wire Garden",
+    "artist": "Placeholder",
+    "audioSrc": "/dj/records/wire-garden.m4a",
+    "peaksSrc": "/dj/records/wire-garden.peaks.bin",
+    "bpm": 124,
+    "firstDownbeatSec": 0.2,
+    "rpm": 45,
+    "labelColor": "#f2c14e",
+    "credit": "Original placeholder, synthesised by scripts/dj/generate-tracks.ts"
+  },
+  {
+    "id": "low-orbit",
+    "title": "Low Orbit",
+    "artist": "Placeholder",
+    "audioSrc": "/dj/records/low-orbit.m4a",
+    "peaksSrc": "/dj/records/low-orbit.peaks.bin",
+    "bpm": 132,
+    "firstDownbeatSec": 0.2,
+    "rpm": 33,
+    "labelColor": "#7b5ea7",
+    "credit": "Original placeholder, synthesised by scripts/dj/generate-tracks.ts"
+  }
+]
