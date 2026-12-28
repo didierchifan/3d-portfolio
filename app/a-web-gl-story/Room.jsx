@@ -21,6 +21,7 @@ import { Analytics } from "@vercel/analytics/react";
 
 import AmbientSound from "../isometric-room/components/AmbientSound";
 import TravelReady from "../components/time-travel/TravelReady";
+import { inPreview } from "../components/time-travel/ready";
 import DartsHud from "../isometric-room/darts/LazyDartsHud";
 import { useDarts } from "../isometric-room/darts/store";
 
@@ -40,8 +41,9 @@ export default function Room() {
       {/* <LoadingScreen /> */}
       {/* wrapper div */}
 
-      <SpeedInsights />
-      <Analytics />
+      {/* the homepage's Mac loads this page in its screen before the trip comes: that one isn't a visit */}
+      <SpeedInsights beforeSend={notInPreview} />
+      <Analytics beforeSend={notInPreview} />
 
       <div className="room flex flex-col md:flex-row h-screen">
         {isMobile ? <MobileNavTopBar /> : <></>}
@@ -110,6 +112,8 @@ export default function Room() {
     </>
   );
 }
+
+const notInPreview = (event) => (inPreview() ? null : event);
 
 function Chevron() {
   return (

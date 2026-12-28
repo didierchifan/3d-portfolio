@@ -1,0 +1,229 @@
+/* The homepage's menu (Menu.jsx): puya's burger. Its sizes are px because Menu.jsx tweens the card
+   between the same numbers. */
+
+/* A layer over the page that takes no presses itself. It is on <body>, not in .hd-root: the axis takes
+   every press in there for a drag. It clips, so the glass's canvas, which reaches past the card, never
+   widens the page (iOS lets a page that is wider than the screen be dragged sideways). */
+.mac-menu {
+  --ease-menu: cubic-bezier(0.76, 0, 0.24, 1);
+  --mac-menu-gutter: 24px;
+  position: fixed;
+  inset: 0;
+  z-index: 3; /* over the Mac's canvas and the lock screen's slide (2) */
+  overflow: hidden;
+  pointer-events: none;
+  color: #f5f5f7;
+  font-family: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-synthesis: none;
+  -webkit-font-smoothing: antialiased;
+}
+
+@media (max-width: 640px) {
+  .mac-menu {
+    --mac-menu-gutter: 20px; /* the phone's dock's */
+  }
+}
+
+/* the pill sits a gutter in from the top as well as the right */
+.mac-menu__root {
+  position: absolute;
+  top: calc(var(--mac-menu-gutter) + env(safe-area-inset-top));
+  right: calc(var(--mac-menu-gutter) + env(safe-area-inset-right));
+  width: 56px;
+  height: 40px;
+  pointer-events: auto;
+  transition: opacity 200ms ease;
+}
+
+/* out of the way while travelling and on the lock screen, as the name and the hint are */
+.mac-menu[data-hidden] .mac-menu__root {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity 200ms ease,
+    visibility 0s 200ms;
+}
+
+/* /mac-lab: left of the leva panel (320px, top right) */
+body:has(.lab-mac) .mac-menu__root {
+  right: calc(320px + var(--mac-menu-gutter));
+}
+
+.mac-menu__backdrop {
+  position: fixed;
+  inset: 0;
+}
+
+/* Liquid glass (GlassLayer), darkening into the panel's tint as the card grows and back as it shrinks.
+   Its tint is tweened with the card (Menu.jsx); this is the look until the glass draws, and for good
+   without WebGL2: puya's tint and shadow, its background going the same way. */
+.mac-menu__card {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 56px;
+  height: 40px;
+  border-radius: 20px;
+  background-color: rgba(14, 14, 16, 0.2);
+  box-shadow:
+    0 8px 24px rgba(0, 0, 0, 0.18),
+    0 2px 6px rgba(0, 0, 0, 0.1);
+  transition: background-color 0.75s var(--ease-menu) 0.35s;
+}
+
+.mac-menu__root[data-open] .mac-menu__card {
+  background-color: rgba(14, 14, 16, 0.6);
+  transition-delay: 0s;
+}
+
+/* Menu.jsx sizes the card to this content: the pill's row, then the links. */
+.mac-menu__panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 64px 16px 16px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  visibility: hidden;
+}
+
+/* one line each even in the closed pill, so the card can be measured before it grows */
+.mac-menu__links {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  white-space: nowrap;
+}
+
+/* each era: its year, small, then its name as the axis writes it */
+.mac-menu__link {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 12px;
+  color: inherit;
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.5;
+  text-decoration: none;
+  touch-action: manipulation;
+}
+
+.mac-menu__year {
+  min-width: 4ch;
+  font-size: 12px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  color: rgba(245, 245, 247, 0.5);
+  transition: color 150ms ease-out;
+}
+
+/* the era in the Mac: the site's accent, the name's dot */
+.mac-menu__link[aria-current] .mac-menu__year {
+  color: #f97316;
+}
+
+/* the pill: one face per state (burger, X) on a slider, each face's icon rolls on hover. Closed, it's
+   clear over the card's glass; open, it fills in. */
+.mac-menu__button {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  border-radius: 50px;
+  background-color: transparent;
+  color: #fff;
+  font-size: 1rem;
+  line-height: 1.5;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color 0.3s ease;
+}
+
+.mac-menu__root[data-open] .mac-menu__button {
+  background-color: rgba(255, 255, 255, 0.14);
+}
+
+.mac-menu__link:focus-visible,
+.mac-menu__button:focus-visible {
+  outline: 2px solid #f5f5f7;
+  outline-offset: 3px;
+}
+
+.mac-menu__slider {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.mac-menu__face {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding-block: 3px;
+}
+
+.mac-menu__face + .mac-menu__face {
+  position: absolute;
+  top: 100%;
+  left: 0;
+}
+
+.mac-menu__perspective {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform 0.75s var(--ease-menu);
+}
+
+.mac-menu__perspective > span {
+  transition:
+    transform 0.75s var(--ease-menu),
+    opacity 0.75s var(--ease-menu);
+}
+
+.mac-menu__perspective > span + span {
+  position: absolute;
+  transform: rotateX(-90deg) translateY(9px);
+  transform-origin: bottom center;
+  opacity: 0;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .mac-menu__face:hover .mac-menu__perspective {
+    transform: rotateX(90deg);
+  }
+
+  .mac-menu__face:hover .mac-menu__perspective > span:first-child {
+    transform: translateY(-100%);
+    opacity: 0;
+  }
+
+  .mac-menu__face:hover .mac-menu__perspective > span + span {
+    opacity: 1;
+  }
+
+  .mac-menu__link:not([aria-current]):hover .mac-menu__year {
+    color: #f5f5f7;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mac-menu__root,
+  .mac-menu__card,
+  .mac-menu__button,
+  .mac-menu__perspective,
+  .mac-menu__perspective > span {
+    transition: none;
+  }
+}

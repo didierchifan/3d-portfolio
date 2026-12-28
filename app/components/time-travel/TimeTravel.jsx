@@ -6,6 +6,7 @@ import saved from "./travel.config.json";
 import { normalizeConfig } from "./config";
 import { ARRIVE_EVENT, READY_EVENT, TRAVELLING_ATTR, announceSettled } from "./ready";
 import { cleanPath, stationAt } from "./stations";
+import { notePage, watchReturns } from "@/app/components/mac/back";
 import TimeAxis from "./TimeAxis";
 import TravelCover from "./TravelCover";
 import "./time-travel.css";
@@ -118,6 +119,7 @@ export default function TimeTravel({ children }) {
   // mid-outro): abandon the trip and let the axis glide.
   useEffect(() => {
     pathRef.current = pathname;
+    notePage(pathname);
     const path = cleanPath(pathname);
     if (path === HOME_PATH || path === CONTROLS_PATH) homeHref.current = path;
     const waiting = arrival.current;
@@ -161,6 +163,10 @@ export default function TimeTravel({ children }) {
     document.addEventListener("click", onClick, true);
     return () => document.removeEventListener("click", onClick, true);
   }, [travel, router]);
+
+  // Home from an era's page (a link, Back, Forward): the homepage comes out of the Mac's screen, the
+  // page left on it (app/components/mac/back.js). After the links above: home in a /controls visit is theirs.
+  useEffect(() => watchReturns(router), [router]);
 
   useIsomorphicLayoutEffect(() => {
     if (!trip) return;

@@ -1,7 +1,8 @@
 "use client";
 // The homepage's time axis: the real axis's eras and look, centred on the screen, endless.
 // Drag anywhere (or scroll) to slide it under the needle; let go and it coasts, then springs onto an
-// era. Tap an era to travel there. Positions are in "axis years"; in loop mode the eras repeat.
+// era. Tap an era to travel there. Positions are in steps: the eras sit one step apart in year order,
+// however many years lie between them (a year with no era takes no room). In loop mode the eras repeat.
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { STATIONS } from "@/app/components/time-travel/stations";
@@ -10,27 +11,37 @@ import { STATIONS } from "@/app/components/time-travel/stations";
 // where they're drawn; the glass engine is shared with the lock screen's slide.
 const GlassButton = dynamic(() => import("@/app/components/liquid-glass/glass-button").then((m) => m.GlassButton), { ssr: false });
 
-const ERAS = STATIONS.filter((s) => !s.range);
-const MIN = Math.min(...ERAS.map((s) => s.year));
-const MAX = Math.max(...ERAS.map((s) => s.year));
-const ERA_YEARS = new Set(ERAS.map((s) => s.year));
+const ERAS = STATIONS.filter((s) => !s.range).sort((a, b) => a.year - b.year);
+/** Each era's step on the axis: its place in year order. */
+const STEP = new Map(ERAS.map((s, i) => [s.path, i]));
+const at = (s) => STEP.get(s.path);
+const MIN = 0;
+const MAX = ERAS.length - 1;
+
+/** A year → its place on the axis: an era's year is its step; a year between two eras falls between them. */
+function stepOf(year) {
+  const i = ERAS.findIndex((s) => s.year >= year);
+  if (i === 0) return year - ERAS[0].year;
+  if (i < 0) return MAX + year - ERAS[MAX].year;
+  const [a, b] = [ERAS[i - 1].year, ERAS[i].year];
+  return i - 1 + (year - a) / (b - a);
+}
 
 export const AXIS = {
   mode: { value: "loop", options: { loop: "loop", endless: "endless" }, label: "ends" },
-  gap: { value: 2, min: 1, max: 8, step: 1, label: "loop gap (yrs)" },
-  yearPx: { value: 160, min: 60, max: 360, step: 1, label: "year (px)" },
+  gap: { value: 2, min: 1, max: 8, step: 1, label: "loop gap (steps)" },
+  // the room between two eras, whatever the years between them (the key keeps its old name for saved configs)
+  yearPx: { value: 160, min: 60, max: 360, step: 1, label: "step (px)" },
   size: { value: 1.2, min: 0.8, max: 2, step: 0.05, label: "size" },
   text: { value: 12, min: 9, max: 18, step: 1, label: "text (px)" },
   // on touch screens titles, years and the explanation are this size on screen (whatever the axis's size)
   phoneText: { value: 20, min: 12, max: 28, step: 1, label: "phone text (px)" },
   needle: { value: 18, min: 6, max: 60, step: 1, label: "needle (px)" },
   friction: { value: 350, min: 80, max: 1500, step: 10, label: "coast (ms)" },
-  snap: { value: "era", options: { era: "era", year: "year", off: "off" }, label: "snap to" },
+  snap: { value: "era", options: { era: "era", step: "year", off: "off" }, label: "snap to" },
   stiffness: { value: 140, min: 20, max: 500, step: 5, label: "snap spring" },
   follow: { value: true, label: "flies with cam" },
 };
-
-const mod = (a, n) => ((a % n) + n) % n;
 
 /**
  * The axis names eras in camelCase: "A WebGL Story" → aWebGLStory, "DJ-ing" → djIng, "M.Arch." → mArch.
@@ -53,9 +64,10 @@ const nameOf = (s) => NAMES.get(s.path);
 
 /**
  * What the era at the needle says about itself, under its year. Placeholder copy, written from each
- * page's own description; rewrite freely. Keep each to one sentence (it has room for two lines).
+ * page's own description; rewrite freely. Keep each to one sentence (it has room for two lines) of at
+ * most 90 characters: the Mac's screen writes it out in about three rows (mac/words.js).
  */
-const ABOUT = {
+export const ABOUT = {
   "/m-arch": "Two albums of drawings from my architecture master’s.",
   "/teaching": "Teaching the first-year studio at UAUIM Bucharest, and starting my PhD.",
   "/ping-pong-6": "A hexagonal table for up to six players, winner at Romanian Design Week.",
@@ -71,14 +83,14 @@ const GAP = 24; // the least room between two titles, so neighbours never read a
 function instancesIn(lo, hi, mode, period) {
   const out = [];
   if (mode === "endless") {
-    for (const s of ERAS) if (s.year >= lo && s.year <= hi) out.push({ key: s.path, pos: s.year, s });
+    for (const s of ERAS) if (at(s) >= lo && at(s) <= hi) out.push({ key: s.path, pos: at(s), s });
     return out;
   }
   const k0 = Math.floor((lo - MAX) / period);
   const k1 = Math.ceil((hi - MIN) / period);
   for (let k = k0; k <= k1; k++) {
     for (const s of ERAS) {
-      const pos = s.year + k * period;
+      const pos = at(s) + k * period;
       if (pos >= lo && pos <= hi) out.push({ key: `${s.path}@${k}`, pos, s });
     }
   }
@@ -86,7 +98,7 @@ function instancesIn(lo, hi, mode, period) {
 }
 
 function nearest(pos, mode, period) {
-  const pool = mode === "endless" ? ERAS.map((s) => ({ key: s.path, pos: s.year, s })) : instancesIn(pos - period, pos + period, mode, period);
+  const pool = mode === "endless" ? ERAS.map((s) => ({ key: s.path, pos: at(s), s })) : instancesIn(pos - period, pos + period, mode, period);
   return pool.reduce((best, i) => (Math.abs(i.pos - pos) < Math.abs(best.pos - pos) ? i : best), pool[0]);
 }
 
@@ -124,7 +136,16 @@ function placeTitles(instances, now, ref, ppy, size) {
 /** Phones and tablets: no hover, a finger for a pointer. They get bigger text and buttons for the keys. */
 export const TOUCH = "(hover: none) and (pointer: coarse)";
 
-const Axis = forwardRef(function Axis({ knobs, start = MAX, disabled = false, onTravel }, ref) {
+/**
+ * `start`: the year to open on (an era's, as both pages pass).
+ * `tapTravels`: a tap on an era travels there (the default); off, it only brings the era under the needle,
+ *   and travelling is left to Enter, Space, the phone's travel key and the page's own ways (MacHome).
+ * `hint`: the how-to line's copy, { keys: [line, line], touch: [line, line] } (HINT by default).
+ */
+const Axis = forwardRef(function Axis({ knobs, start: startYear = ERAS[MAX].year, disabled = false, tapTravels = true, hint: hintCopy = HINT, onTravel }, ref) {
+  const start = stepOf(startYear);
+  const tapTravelsRef = useRef(tapTravels);
+  tapTravelsRef.current = tapTravels;
   // client-only (the homepage loads without SSR), so the first render already knows
   const [touch, setTouch] = useState(() => window.matchMedia(TOUCH).matches);
   useEffect(() => {
@@ -150,17 +171,25 @@ const Axis = forwardRef(function Axis({ knobs, start = MAX, disabled = false, on
   viewRef.current = view;
   // The anchor the DOM is laid out around right now. The frame loop offsets the track from this one,
   // not from the anchor it just computed: React commits a new anchor's `left`s a task later (after
-  // that frame is painted), and offsetting early showed everything one year off for a frame.
+  // that frame is painted), and offsetting early showed everything one step off for a frame.
   const laidOut = useRef(view.anchor);
   const disabledRef = useRef(disabled);
   disabledRef.current = disabled;
+  const onTravelRef = useRef(onTravel);
+  onTravelRef.current = onTravel;
 
   const scale = () => k.current.size;
   // for light(): the axis's scale right now (it grows during a dive), what was last drawn, and which eras are lit
   const camScale = useRef(knobs.size);
   const drawn = useRef({ eras: [], textPx: 12, needle: 18, ppy: knobs.yearPx });
   const lit = useRef(new Set());
-  const halfYears = () => Math.ceil(window.innerWidth / 2 / (ppy * scale())) + 2;
+  const halfSteps = () => Math.ceil(window.innerWidth / 2 / (ppy * scale())) + 2;
+
+  /** The era instance at a position (within half a step of it), or null. */
+  const eraKeyAt = (pos) => {
+    const i = nearest(pos, k.current.mode, MAX - MIN + k.current.gap);
+    return i && Math.abs(i.pos - pos) < 0.5 ? i.key : null;
+  };
 
   const snapTarget = useCallback((pos) => {
     const { snap, mode } = k.current;
@@ -214,10 +243,39 @@ const Axis = forwardRef(function Axis({ knobs, start = MAX, disabled = false, on
         lit.current = next;
       },
       getNow: () => nearest(m.current.pos, k.current.mode, MAX - MIN + k.current.gap),
+      /** The era key the axis is gliding to or resting on; null mid-drag, mid-wheel, coasting, or between eras. */
+      getTarget() {
+        const s = m.current;
+        if (s.drag?.moved || s.wheelAt || (s.target == null && s.vel !== 0)) return null;
+        return eraKeyAt(s.target ?? s.pos);
+      },
+      /**
+       * Every frame of a glide (a key, a tap, a drag let go) first asks gate(eraKey): till it says yes,
+       * the axis keeps its target but holds still. A drag still moves it. Null lets it glide freely.
+       */
+      gate(fn) {
+        m.current.gate = fn;
+      },
       /** The how-to line, so the field can clear the dots under it. (Not a phone's keys: their clear glass bends the dots.) */
       hintEl: () => hint.current,
+      /**
+       * Travel to the era at `path` from elsewhere (the homepage's menu): its instance nearest the needle
+       * glides under it, then onTravel, as a tap on it does. False when the axis is disabled.
+       */
+      travelTo(path) {
+        if (disabledRef.current) return false;
+        const s = m.current;
+        const per = MAX - MIN + k.current.gap;
+        const base = s.target ?? s.pos;
+        const inst = instancesIn(base - per, base + per, k.current.mode, per)
+          .filter((i) => i.s.path === path)
+          .sort((a, b) => Math.abs(a.pos - base) - Math.abs(b.pos - base))[0];
+        if (!inst) return false;
+        onTravelRef.current?.(inst, glideTo);
+        return true;
+      },
     }),
-    [],
+    [glideTo],
   );
 
   // The motion loop: drag sets pos directly; otherwise a spring toward the target, or coasting.
@@ -232,11 +290,18 @@ const Axis = forwardRef(function Axis({ knobs, start = MAX, disabled = false, on
       const { friction, stiffness, mode, gap } = k.current;
       if (!s.drag) {
         if (s.target != null) {
-          const c = 2 * Math.sqrt(stiffness); // critically damped: no overshoot
-          for (let i = 0; i < 4; i++) {
-            const h = dt / 4;
-            s.vel += (stiffness * (s.target - s.pos) - c * s.vel) * h;
-            s.pos += s.vel * h;
+          if (s.gate && !s.gate(eraKeyAt(s.target))) {
+            // not yet (gate()): it keeps its target but comes to a quick stop where it is
+            s.vel *= Math.exp(-dt / 0.06);
+            s.pos += s.vel * dt;
+            if (Math.abs(s.vel) < 0.01) s.vel = 0;
+          } else {
+            const c = 2 * Math.sqrt(stiffness); // critically damped: no overshoot
+            for (let i = 0; i < 4; i++) {
+              const h = dt / 4;
+              s.vel += (stiffness * (s.target - s.pos) - c * s.vel) * h;
+              s.pos += s.vel * h;
+            }
           }
           // A trip waiting on the glide starts once the era is within a few px; the spring settles on.
           if (s.then && Math.abs(s.target - s.pos) < 0.02) {
@@ -309,7 +374,8 @@ const Axis = forwardRef(function Axis({ knobs, start = MAX, disabled = false, on
       if (!d.moved) {
         if (d.era) {
           const inst = instancesIn(s.pos - 200, s.pos + 200, k.current.mode, MAX - MIN + k.current.gap).find((i) => i.key === d.era);
-          if (inst) onTravel?.(inst, glideTo);
+          if (inst && tapTravelsRef.current) onTravel?.(inst, glideTo);
+          else if (inst) glideTo(inst.pos); // picked, not gone into
         } else if (d.onAxis) {
           const box = root.current.getBoundingClientRect();
           const tapped = s.pos + (e.clientX - (box.left + box.width / 2)) / (ppy * scale());
@@ -370,7 +436,7 @@ const Axis = forwardRef(function Axis({ knobs, start = MAX, disabled = false, on
       const { mode, gap } = k.current;
       const per = MAX - MIN + gap;
       const base = s.target ?? s.pos;
-      const pool = mode === "endless" ? ERAS.map((x) => ({ pos: x.year })) : instancesIn(base - per, base + per, mode, per);
+      const pool = mode === "endless" ? ERAS.map((x) => ({ pos: at(x) })) : instancesIn(base - per, base + per, mode, per);
       const next = pool
         .filter((i) => (dir > 0 ? i.pos > base + 0.01 : i.pos < base - 0.01))
         .sort((a, b) => (a.pos - b.pos) * dir)[0];
@@ -412,23 +478,18 @@ const Axis = forwardRef(function Axis({ knobs, start = MAX, disabled = false, on
     };
   }, [step, travelHere]);
 
-  // What to draw: the years and eras within reach of the screen, laid out around the needle's era.
+  // What to draw: the steps and eras within reach of the screen, laid out around the needle's era.
   const { anchor, now } = view;
-  const { ticks, eras, placed, nowEra } = useMemo(() => {
-    const half = typeof window === "undefined" ? 12 : halfYears();
+  const { lo, hi, eras, placed, nowEra } = useMemo(() => {
+    const half = typeof window === "undefined" ? 12 : halfSteps();
     const lo = anchor - half;
     const hi = anchor + half;
-    const ticks = [];
-    for (let y = lo; y <= hi; y++) {
-      const real = knobs.mode === "endless" ? y : MIN + mod(y - MIN, period);
-      ticks.push({ y, real, era: ERA_YEARS.has(real) });
-    }
     const eras = instancesIn(lo, hi, knobs.mode, period);
     const nowEra = eras.find((i) => i.key === now) ?? null;
     const placed = placeTitles(eras, nowEra, nowEra ? nowEra.pos : m.current.pos, ppy, textPx);
     // a new era element starts unlit: light() relights it next frame if the light is on it
     lit.current = new Set([...lit.current].filter((key) => eras.some((i) => i.key === key)));
-    return { ticks, eras, placed, nowEra };
+    return { lo, hi, eras, placed, nowEra };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [anchor, now, knobs.mode, knobs.gap, knobs.yearPx, knobs.size, textPx]);
   drawn.current = { eras, textPx, needle: knobs.needle, ppy };
@@ -440,8 +501,6 @@ const Axis = forwardRef(function Axis({ knobs, start = MAX, disabled = false, on
   }, [anchor, ppy]);
 
   const x = (pos) => `${(pos - anchor) * ppy}px`;
-  const lo = ticks[0]?.y ?? anchor;
-  const hi = ticks[ticks.length - 1]?.y ?? anchor;
 
   return (
     <>
@@ -463,10 +522,9 @@ const Axis = forwardRef(function Axis({ knobs, start = MAX, disabled = false, on
       >
         <div ref={track} className="hd-axis__track">
           <span className="hd-axis__base" style={{ left: x(lo), width: `${(hi - lo) * ppy}px` }} />
-          {ticks.map((t) => (
-            <span key={t.y} className="hd-axis__year" style={{ left: x(t.y) }} aria-hidden="true">
-              {!t.era && <span className="hd-axis__label">{t.real}</span>}
-            </span>
+          {/* a tick under each era (the era shows its year); years without one take no room */}
+          {eras.map((i) => (
+            <span key={i.key} className="hd-axis__year" style={{ left: x(i.pos) }} aria-hidden="true" />
           ))}
           {eras.map((i) => {
             const side = i.key === now ? "now" : nowEra ? (i.pos < nowEra.pos ? "past" : "future") : i.pos < m.current.pos ? "past" : "future";
@@ -504,7 +562,7 @@ const Axis = forwardRef(function Axis({ knobs, start = MAX, disabled = false, on
         // the field behind them (`live`: it moves, so they read it every frame while they show).
         // `dark`: their glass's look on this dark page.
         <div className="hd-dock dark">
-          <Hint ref={hint} hidden={disabled} />
+          <Hint ref={hint} hidden={disabled} copy={hintCopy} />
           <GlassButton
             size="lg"
             live={!disabled}
@@ -515,11 +573,11 @@ const Axis = forwardRef(function Axis({ knobs, start = MAX, disabled = false, on
             aria-label={nowEra ? `Travel to ${nowEra.s.title}, ${nowEra.s.year}` : "Travel to the era at the needle"}
             onClick={travelHere}
           >
-            {/* an arrow dropping into the hole the trip falls through */}
+            {/* a screen: the trip lands on the era's page, through the Mac's */}
             <Icon>
-              <path d="M12 3v10.5" />
-              <path d="m7.5 9 4.5 4.5L16.5 9" />
-              <ellipse cx="12" cy="19" rx="8" ry="2.5" />
+              <rect x="2" y="3" width="20" height="14" rx="2" />
+              <path d="M12 17v4" />
+              <path d="M8 21h8" />
             </Icon>
           </GlassButton>
           <GlassButton
@@ -554,7 +612,7 @@ const Axis = forwardRef(function Axis({ knobs, start = MAX, disabled = false, on
           </GlassButton>
         </div>
       ) : (
-        <Hint ref={hint} hidden={disabled} />
+        <Hint ref={hint} hidden={disabled} copy={hintCopy} />
       )}
     </>
   );
@@ -569,16 +627,21 @@ const KEY = "hd-key w-12 !px-0 [&_svg]:!size-5";
 const KEY_TINT = 0.2;
 
 /** How to use it. Sentence case in the source; the CSS sets it in capitals. A phone has no keys, so it gets its own copy. */
-const Hint = forwardRef(function Hint({ hidden }, ref) {
+export const HINT = {
+  keys: ["Drag, scroll or use the arrow keys", "Click or Enter to travel"],
+  touch: ["Drag to move", "Tap an era to travel"],
+};
+
+const Hint = forwardRef(function Hint({ hidden, copy }, ref) {
   return (
     <p ref={ref} className="hd-hint" data-hidden={hidden ? "" : undefined}>
       <span className="hd-hint__keys">
-        <span>Drag, scroll or use the arrow keys</span>
-        <span>Click or Enter to travel</span>
+        <span>{copy.keys[0]}</span>
+        <span>{copy.keys[1]}</span>
       </span>
       <span className="hd-hint__touch">
-        <span>Drag to move</span>
-        <span>Tap an era to travel</span>
+        <span>{copy.touch[0]}</span>
+        <span>{copy.touch[1]}</span>
       </span>
     </p>
   );

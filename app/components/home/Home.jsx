@@ -11,7 +11,8 @@ import { BEAMS, TRAVEL, TUNNEL, axisView, createTravel, startTravel, travelling 
 import Axis, { AXIS, TOUCH } from "./Axis";
 import Name from "./Name";
 import { DOT } from "./dot";
-import { OPENING, plan } from "./opening";
+import { OPENING } from "./opening";
+import { useLock } from "./lock";
 import { mono } from "./font";
 import { DEFAULT_LOOK, LOOK_KEYS, PRESETS, VARIANTS, fill, pick } from "./settings";
 import CONFIG from "./config.json";
@@ -24,25 +25,9 @@ const Unlock = dynamic(() => import("./Unlock"), { ssr: false });
 const STASH = "hd-config"; // the settings in use, kept across a trip to an era page and back
 const FOLDERS = { dot: DOT, travel: TRAVEL, tunnel: TUNNEL, beams: BEAMS, opening: OPENING };
 
-/**
- * Phones open locked, as the first iPhones did: the field, the name in the middle, and a slide at the
- * bottom. The axis, its hint and its buttons wait. Slid, the thumb shows its check and a ripple runs
- * out through the field from it; as it reaches the name the letters rise to the top one by one
- * ("opening": opening.js times it). Then the slide goes and the axis comes in with its buttons
- * ("open", these ms), then it's settled (null).
- */
-const OPEN_MS = 700;
-/** With reduced motion each step is this short, and nothing travels. */
-const STILL_MS = 150;
-// Slid on this page load. Kept in the module, not in storage: back from an era page (a trip inside the
-// site) the axis is still open, and every refresh locks it again.
-let unlocked = false;
-const lockedAtStart = () => !unlocked && window.matchMedia(TOUCH).matches;
-// Phones picture the page from outside the field's loop (the glass): its canvas has to keep its last
-// frame.
+// Phones open locked (lock.js). They picture the page from outside the field's loop (the glass): its
+// canvas has to keep its last frame.
 const readableField = () => window.matchMedia(TOUCH).matches;
-/** The name's dot and letters, which the lock screen moves one by one. */
-const moversOf = (name) => [...(name?.querySelectorAll(".hd-name__mover") ?? [])];
 
 export default function Home({ Tweaks = null }) {
   const router = useRouter();
@@ -62,48 +47,10 @@ export default function Home({ Tweaks = null }) {
   const [moving, setMoving] = useState(false);
 
   // ---------- the lock screen (phones) ----------
-  const [lock, setLock] = useState(() => (lockedAtStart() ? "locked" : null));
-  const gated = lock === "locked" || lock === "opening"; // the axis waits
   const gate = useRef(null);
   const name = useRef(null);
-  const openingMs = useRef(STILL_MS);
-  /** Slid: the ripple sets off from `point` (where the thumb ended, client px) and the letters follow it. */
-  const unlock = useCallback((point) => {
-    unlocked = true;
-    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const els = moversOf(name.current);
-    if (still || !point || !name.current) {
-      openingMs.current = STILL_MS;
-      els.forEach((el) => el.style.removeProperty("--hd-at"));
-    } else {
-      const o = knobs.current.opening;
-      const { at, ease, done } = plan(point, els.map((el) => el.getBoundingClientRect()), o);
-      // set before the state changes, so the transitions start with them
-      els.forEach((el, i) => el.style.setProperty("--hd-at", `${Math.round(at[i])}ms`));
-      name.current.style.setProperty("--hd-rise", `${o.rise}ms`);
-      name.current.style.setProperty("--hd-ease", ease);
-      knobs.current.wave = { x: point.x, y: point.y, at: performance.now() };
-      openingMs.current = done;
-    }
-    setLock("opening");
-  }, []);
-  // /controls: lock it again, to see it open again (a fresh slide each time)
-  const [round, setRound] = useState(0);
-  const relock = useCallback(() => {
-    unlocked = false;
-    knobs.current.wave = null;
-    moversOf(name.current).forEach((el) => el.style.removeProperty("--hd-at"));
-    setRound((r) => r + 1);
-    setLock("locked");
-  }, []);
+  const { lock, gated, round, unlock, relock } = useLock(name, () => knobs.current); // gated: the axis waits
   const [readable] = useState(readableField);
-  useEffect(() => {
-    if (lock !== "opening" && lock !== "open") return;
-    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const ms = still ? STILL_MS : lock === "opening" ? openingMs.current : OPEN_MS;
-    const id = setTimeout(() => setLock(lock === "opening" ? "open" : null), ms);
-    return () => clearTimeout(id);
-  }, [lock]);
 
   // Each pointer model's knobs, by name: the saved model's as saved, the others at their defaults. One
   // object per model for the visit, so the panel's changes outlive a switch to another model and back.

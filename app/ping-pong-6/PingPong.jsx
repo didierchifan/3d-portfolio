@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { MODES, SEATS, modeLabel } from "./game";
 import { startAudio } from "./sound";
 import { VARIANTS, VARIANT_IDS } from "./variants";
@@ -88,8 +88,9 @@ function Icon({ name }) {
 }
 
 /**
- * /ping-pong-6: PingPong+6, a ping-pong table for two to six players, playing itself. The paddles run every
- * way to play the project draws, one after another; the table comes in both of its built colors.
+ * /ping-pong-6: PingPong+6, a ping-pong table for two to six players, playing itself. The paddles play
+ * whichever way to play the project draws is picked, in one rally that never ends; the table comes in
+ * both of its built colors.
  */
 export default function PingPong() {
   const [mode, setMode] = useState(0);
@@ -101,7 +102,6 @@ export default function PingPong() {
   // Known only in the browser; the scene waits for it. Reduced motion starts paused, with no entrance.
   const [reduced, setReduced] = useState(null);
   const stage = useRef(null);
-  const progress = useRef(null);
   const hits = useRef(null);
 
   useEffect(() => {
@@ -110,7 +110,6 @@ export default function PingPong() {
     if (quiet) setPaused(true);
   }, []);
 
-  const advance = useCallback(() => setMode((m) => (m + 1) % MODES.length), []);
   const toggleSound = () => {
     if (!sound && !startAudio()) return;
     setSound(!sound);
@@ -121,7 +120,7 @@ export default function PingPong() {
 
   return (
     <div className="pp" data-variant={variant}>
-      <div className="pp-canvas">{reduced !== null && <Scene {...{ mode, variant, view, paused, sound, reduced, stage, progress, hits }} onAdvance={advance} />}</div>
+      <div className="pp-canvas">{reduced !== null && <Scene {...{ mode, variant, view, paused, sound, reduced, stage, hits }} />}</div>
       <div ref={stage} className="pp-stage" aria-hidden="true" />
       <div className="pp-fade" aria-hidden="true" />
 
@@ -176,7 +175,6 @@ export default function PingPong() {
               {MODES.map((m, i) => (
                 <button key={m.id} type="button" className="pp-mode" aria-pressed={i === mode} aria-label={modeLabel(m)} title={modeLabel(m)} onClick={() => setMode(i)}>
                   <ModeGlyph mode={m} variant={variant} />
-                  {i === mode && <span ref={progress} className="pp-mode__progress" data-on={!paused ? "" : undefined} aria-hidden="true" />}
                 </button>
               ))}
             </div>

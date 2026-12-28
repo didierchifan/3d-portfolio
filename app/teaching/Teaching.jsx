@@ -186,7 +186,8 @@ export default function Teaching({ projects }) {
       gsap.set(pictures, { scale: UNVEIL.from });
       gsap.set(lines, { strokeDashoffset: 1 });
     });
-    const cancel = whenArrived(async () => {
+    // `seen`: the visitor has just seen the wall whole (the homepage's Mac dived into it): it's at rest
+    const cancel = whenArrived(async ({ seen }) => {
       await Promise.race([Promise.all(pictures.map((img) => img.decode().catch(() => {}))), new Promise((r) => setTimeout(r, UNVEIL.decodeWait))]);
       if (!alive) return;
       ctx.add(() => {
@@ -197,6 +198,7 @@ export default function Teaching({ projects }) {
         tl.to(frames, { clipPath: "inset(0% 0% 0% 0%)", duration: UNVEIL.open, ease: "power3.inOut", stagger }, 0);
         tl.to(pictures, { scale: 1, duration: UNVEIL.settle, ease: "power2.out", stagger }, 0);
         tl.to(lines, { strokeDashoffset: 0, duration: 0.6, ease: "power2.inOut" }, stagger.amount + 0.5);
+        if (seen) tl.progress(1);
         unveil.current = tl;
       });
     });

@@ -40,6 +40,8 @@ next-env.d.ts
 
 # darts lab: history of saved looks (the shipped look is app/isometric-room/darts/look.json)
 /app/lab/darts/saved.json
+# macintosh lab: history of saved looks (the shipped look is app/components/mac/look.json)
+/app/mac-lab/saved.json
 
 # dj booth: worklet bundles are built from app/dj-ing/engine/*.worklet.ts by `npm run dj:worklets`
 /public/dj/worklets/

@@ -3,8 +3,26 @@ export const READY_EVENT = "timetravel:ready";
 
 export function signalTravelReady() {
   if (typeof window === "undefined") return;
+  window[READY_FLAG] = window.location.pathname;
   window.dispatchEvent(new CustomEvent(READY_EVENT, { detail: { path: window.location.pathname } }));
 }
+
+/** …and leaves word on its window, for whoever asks after the event (the Mac's live frame polls it). */
+export const READY_FLAG = "__timetravelReady";
+
+/**
+ * The homepage's Mac loads an era page live inside its screen, for the end of its dive (a frame marked
+ * data-mac-preview, app/components/mac/live.js). That page shows at rest, as the real one will, and
+ * isn't a visit (a page counting visits asks inPreview()).
+ */
+export const PREVIEW_ATTR = "data-mac-preview";
+export const inPreview = () => {
+  try {
+    return !!window.frameElement?.hasAttribute(PREVIEW_ATTR);
+  } catch {
+    return false;
+  }
+};
 
 /**
  * A trip marks the document while it runs, and announces the moment its intro starts revealing the new
@@ -15,14 +33,19 @@ export const TRAVELLING_ATTR = "data-travelling";
 /** Upper bound on waiting for a trip's intro; past it, the entrance plays anyway. */
 const ARRIVE_WAIT = 8000;
 
-/** Calls `play` once the page is on screen: on the next frame, or when the trip carrying it reveals it. */
+/**
+ * Calls `play` once the page is on screen: on the next frame, or when the trip carrying it reveals it.
+ * `play({ seen })`: `seen` when the visitor has just seen the page whole (the homepage's Mac dives into
+ * it, app/components/mac/arrive.js), or this is the Mac's live frame of it: it shows at rest rather than
+ * entering from blank.
+ */
 export function whenArrived(play) {
   if (typeof window === "undefined") return () => {};
   let timer;
   let frame;
-  const go = () => {
+  const go = (e) => {
     cancel();
-    play();
+    play({ seen: !!e?.detail?.seen || inPreview() });
   };
   const cancel = () => {
     window.removeEventListener(ARRIVE_EVENT, go);

@@ -1,0 +1,302 @@
+/* The homepage (MacHome.jsx): the dithered homepage underneath (home.css), the Mac's canvas over its
+   field. Its changes to the axis are scoped to .mac-home, so the dithered homepage at /controls keeps
+   its own. */
+
+/* over the field (same grid) and in front of the axis, the name and the hint (z-index 1): it stands on
+   the axis, which runs behind it and fades in its clearing. It takes no pointer, so the axis still drags. */
+.mac-home__canvas {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+
+/* the Mac's screen says the needle's era: the axis can leave its title, year and line to it */
+.mac-home[data-needle-labels="off"] .hd-era[data-side="now"] .hd-era__title,
+.mac-home[data-needle-labels="off"] .hd-era[data-side="now"] .hd-era__year,
+.mac-home[data-needle-labels="off"] .hd-axis__about {
+  visibility: hidden;
+}
+
+/* each era's disk sits on the axis in its dot's place, its text under it, clear of it whatever its size
+   (--mac-disk: its height, a share of the viewport's; --mac-gap: on screen): the year, then the title
+   (and under those, the needle's explanation, when the axis shows it). Inside the axis a px is
+   --hd-size px on screen. */
+/* The dot gives way to the disk, and becomes its tap target: invisible, the disk's size (and a little
+   more), so a tap on a disk travels to its era as a tap on its year or title does (Axis reads the
+   [data-era] the press lands in). */
+.mac-home[data-disks] .hd-era__dot {
+  --mac-hit: calc((var(--mac-disk) * 100dvh + 16px) / var(--hd-size, 1));
+  left: calc(var(--mac-hit) / -2);
+  top: calc(50% - var(--mac-hit) / 2);
+  width: var(--mac-hit);
+  height: var(--mac-hit);
+  border-radius: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.mac-home[data-disks] .hd-axis {
+  --mac-under: calc((var(--mac-disk) * 50dvh + var(--mac-gap)) / var(--hd-size, 1));
+}
+
+.mac-home[data-disks] .hd-era__year {
+  top: calc(50% + var(--mac-under) - 6px);
+}
+
+.mac-home[data-disks] .hd-era__title {
+  bottom: auto;
+  top: calc(50% + var(--mac-under) + var(--hd-text));
+}
+
+.mac-home[data-disks] .hd-axis__about {
+  top: calc(50% + var(--mac-under) + 2 * var(--hd-text) + 18px);
+}
+
+/* Desktop: the axis doesn't run behind the Mac. It stops short of the case either side, fading out as it
+   does toward the screen's edges, so a disk sliding toward the Mac fades out with it rather than going
+   behind (MacHome's rail fades the disks the same way). MacHome sets the cut every frame, in the axis's
+   own px from the middle: --mac-cut-l and -r to where it stops, --mac-cut-fade how long it fades. */
+@media not all and (hover: none) and (pointer: coarse) {
+  .mac-home .hd-axis {
+    --mac-cut-l: 0px;
+    --mac-cut-r: 0px;
+    --mac-cut-fade: 0px;
+    --mac-cut: linear-gradient(
+      to right,
+      transparent,
+      #000 14%,
+      #000 calc(50% - var(--mac-cut-l) - var(--mac-cut-fade)),
+      transparent calc(50% - var(--mac-cut-l)),
+      transparent calc(50% + var(--mac-cut-r)),
+      #000 calc(50% + var(--mac-cut-r) + var(--mac-cut-fade)),
+      #000 86%,
+      transparent
+    );
+    -webkit-mask-image: var(--mac-cut);
+    mask-image: var(--mac-cut);
+  }
+}
+
+/* the disk stopped under the Mac, going in or coming out: its year and name under it, small, in the
+   axis's voice (mac.js places it every frame and fades it with the disk's coming and going) */
+.mac-home__label {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.mac-home__label-year {
+  font-weight: 600;
+}
+
+.mac-home__label-name {
+  font-weight: 500;
+  opacity: 0.72;
+}
+
+/* ---------- the invitation (MacHome) ----------
+   Picking a project never travels. Once it's on the screen, everything still (data-ready), the Mac leans
+   in (mac.js) and the how-to line lights its travel line; the mouse on the Mac (data-over) gets a pointer
+   and, beside it, what a click does. */
+.mac-home .hd-hint__keys > span:last-child,
+.mac-home .hd-hint__touch > span:last-child {
+  opacity: 0.45;
+  transition: opacity 300ms ease;
+}
+
+.mac-home[data-ready] .hd-hint__keys > span:last-child,
+.mac-home[data-ready] .hd-hint__touch > span:last-child {
+  opacity: 1;
+}
+
+.mac-home[data-over] {
+  cursor: pointer;
+}
+
+/* placed at the mouse by MacHome (transform); it sits below and right of the arrow, in the axis's voice */
+.mac-home__invite {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 18px 0 0 16px;
+  padding: 6px 10px 6px 6px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 8px;
+  background: #181818;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  scale: 0.94;
+  transform-origin: top left;
+  transition:
+    opacity 140ms ease,
+    scale 140ms ease;
+}
+
+.mac-home__invite b {
+  font-weight: 700;
+}
+
+/* the key that does the same: Enter */
+.mac-home__invite-key {
+  display: grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  border-radius: 4px;
+  font-size: 12px;
+}
+
+.mac-home[data-over] .mac-home__invite {
+  opacity: 1;
+  scale: 1;
+  transition:
+    opacity 180ms cubic-bezier(0.23, 1, 0.32, 1),
+    scale 180ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mac-home__invite,
+  .mac-home[data-over] .mac-home__invite {
+    scale: 1;
+  }
+}
+
+/* Phones: no text on the axis. Under the Mac's sides it was cut off, and it flickered as titles made room
+   for each other; the disk under the Mac says its era instead. */
+@media (hover: none) and (pointer: coarse) {
+  .mac-home .hd-era__title,
+  .mac-home .hd-era__year,
+  .mac-home .hd-axis__label,
+  .mac-home .hd-axis__about {
+    display: none;
+  }
+
+  /* nor the axis itself: without its years and titles it's a bare line across the Mac. Hidden, not
+     removed: MacHome reads the needle's and the dots' boxes to place the disks, and a drag still slides it. */
+  .mac-home .hd-axis__base,
+  .mac-home .hd-axis__year,
+  .mac-home .hd-axis__needle {
+    visibility: hidden;
+  }
+}
+
+/* phones: the how-to line between ← and →, travel over → */
+.mac-home .hd-dock {
+  grid-template-areas:
+    ". . travel"
+    "prev hint next";
+}
+
+/* Phones open locked: the Mac waits out of sight with the axis, and settles in with it once slid, from a
+   little nearer, as the iPhone's icons did (home.css's hd-axis-in). */
+.mac-home[data-lock="locked"] .mac-home__canvas,
+.mac-home[data-lock="opening"] .mac-home__canvas,
+.mac-home[data-lock="locked"] .mac-home__label,
+.mac-home[data-lock="opening"] .mac-home__label {
+  visibility: hidden;
+}
+
+.mac-home[data-lock="open"] .mac-home__canvas {
+  animation: hd-axis-in 700ms cubic-bezier(0.23, 1, 0.32, 1) backwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mac-home[data-lock="open"] .mac-home__canvas {
+    animation: none;
+  }
+}
+
+/* ---------- words (words.js): the project's sentence off the screen ----------
+   Under the disk's name under the Mac, or a museum label beside the Mac: Inter, at least 11 px (look.words
+   sets the size, weight and line height). Its rows are words.js's, each whole: the part not written yet
+   keeps its place, hidden, so nothing moves as it's written. It comes and goes at once, never fades. */
+.mac-home__words {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 2;
+  width: max-content;
+  margin: 0;
+  font-family: var(--font-inter), system-ui, sans-serif;
+  text-align: center;
+  pointer-events: none;
+}
+
+.mac-home__words[hidden] {
+  display: none;
+}
+
+.mac-home__words[data-align="left"] {
+  text-align: left;
+}
+
+.mac-home__words[data-align="right"] {
+  text-align: right;
+}
+
+.mac-home__words-row {
+  display: block;
+  min-height: 1lh;
+  white-space: pre;
+}
+
+.mac-home__words-rest {
+  visibility: hidden;
+}
+
+/* the insertion point: a CSS px wide, the line's height, taking no room */
+.mac-home__words-caret {
+  position: relative;
+}
+
+.mac-home__words-caret::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.08em;
+  width: 1px;
+  height: 1.05em;
+  background: currentColor;
+}
+
+/* the museum label's name and its year · kind, over the sentence */
+.mac-home__words-name {
+  display: block;
+  font-family: var(--font-jetbrains-mono), ui-monospace, monospace;
+  font-weight: 600;
+}
+
+.mac-home__words-meta {
+  display: block;
+  margin-bottom: 0.5em;
+  opacity: 0.72;
+}
+
+.mac-home[data-lock="locked"] .mac-home__words,
+.mac-home[data-lock="opening"] .mac-home__words {
+  visibility: hidden;
+}
